@@ -1,72 +1,39 @@
-.. chronos documentation master file, created by
-   sphinx-quickstart on Tue Feb 16 13:03:42 2021.
-   You can adapt this file completely to your liking, but it should at least
-   contain the root `toctree` directive.
-
 *******
 Chronos
 *******
 
 Introduction
 ============
-|Chronos| [#f1]_ is software to automatically fit isochrones to cluster photometry.
+|Chronos| [#f1]_ fits isochrones to the photometry of star clusters.  It
+returns the age, metallicity, extinction and distance modulus of a cluster,
+with uncertainties, from a catalog of the cluster region (members and field
+stars) in any number of bands.
+
+Since version 2 the default fitting method compares every star with an
+IMF-weighted, densely sampled isochrone directly in *N*-band magnitude space,
+rather than in one color--magnitude diagram.  All bands are fitted together,
+each with its own uncertainties; field stars, the catalog's magnitude limits,
+unresolved binaries and differential reddening are part of the model.
 
 .. toctree::
    :maxdepth: 1
 
    install
    gettingstarted
+   method
+   examples
+   cli
+   validation
    modules
-   
-
-Description
-===========
-|Chronos| has a number of modules to perform photometry.
-
-|Chronos| can be called from python directly or the command-line script `hofer` can be used.
 
 
-Examples
-========
-
-.. toctree::
-    :maxdepth: 1
-
-    examples
-
-
-chronos
-=======
-Here are the various input arguments for command-line script `chronos`::
-
-  usage: chronos [-h] [--outfile OUTFILE] [--figfile FIGFILE] [-d OUTDIR]
-                 [-l] [-p] [-v] [-t]
-                 files [files ...]
-
-  Run Chronos on a catalog
-
-  positional arguments:
-    files                 Catalog FITS files or list
-
-  optional arguments:
-    -h, --help            show this help message and exit
-    --outfile OUTFILE     Output filename
-    --figfile FIGFILE     Figure filename
-    -d OUTDIR, --outdir OUTDIR
-                          Output directory
-    -l, --list            Input is a list of FITS files
-    -p, --plot            Save the plots
-    -v, --verbose         Verbose output
-    -t, --timestamp       Add timestamp to Verbose output
-
-*****
 Index
-*****
+=====
 
 * :ref:`genindex`
 * :ref:`modindex`
 * :ref:`search`
-    
+
 .. rubric:: Footnotes
 
-.. [#f1] `Chronos <https://en.wikipedia.org/wiki/Chronos>`_, is the personification of time in pre-Socratic philosophy and later literature.
+.. [#f1] `Chronos <https://en.wikipedia.org/wiki/Chronos>`_ is the personification of time in pre-Socratic philosophy and later literature.

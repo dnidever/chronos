@@ -1124,7 +1124,7 @@ def fit(cat,catnames=None,isonames=None,grid=None,caterrnames=None,
         ages=None,metals=None,extinctions=None,distmod=None,initpar=None,
         fixed=None,extdict=None,msteps=100,cornername=None,figfile=None,
         mcmc=False,reject=False,nsigrej=3.0,method='mag',sigsys=0.01,maglim=None,
-        verbose=False):
+        verbose=False,**kwargs):
     """
     Automated isochrone fitting to photometric data.
 
@@ -1174,7 +1174,10 @@ def fit(cat,catnames=None,isonames=None,grid=None,caterrnames=None,
        Filename for the dianostic CMD plot.
     verbose : bool, optional
        Verbose output to the screen.  Default is False.
-    
+    **kwargs :
+       With method='mag', any other magfit.fit() keyword (brightlim,
+       binaries, diffred, maxlabel, nstart, ...).
+
     Returns
     -------
     out : table
@@ -1225,7 +1228,8 @@ def fit(cat,catnames=None,isonames=None,grid=None,caterrnames=None,
             initpar = [np.log10(initpar[0])]+list(initpar[1:])
         out,like = magfit.fit(cat,catnames,grid,isonames,caterrnames=caterrnames,
                               sigsys=sigsys,maglim=maglim,initpar=initpar,fixed=fixed,
-                              mcmc=mcmc,nsteps=max(msteps,500) if mcmc else 0,verbose=verbose)
+                              mcmc=mcmc,nsteps=max(msteps,500) if mcmc else 0,verbose=verbose,
+                              **kwargs)
         bestiso = grid(out['age'][0],out['metal'][0],out['ext'][0],out['distmod'][0],names=isonames)
         if figfile is not None:
             cmdfigure(figfile,cat,catnames,bestiso,isonames,out,verbose=verbose)

@@ -5,3 +5,7 @@ astropy
 scipy
 sphinx
 sphinx_astropy
+emcee
+dlnpyutils
+pandas
+dill
