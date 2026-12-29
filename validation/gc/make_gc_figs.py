@@ -105,7 +105,8 @@ lab = np.asarray(iso.data['LABEL'])
 dphot,dwt,dlab = lk.dense_isochrone(iso,names,dmag=0.01)
 dphot = dphot+r['distmod']+r['ext']*R
 sel = (dphot[:,0]>=13.5)&(dphot[:,0]<=19.5)
-fig,axes = plt.subplots(1,3,figsize=(11,4.3))
+fig,axes = plt.subplots(1,3,figsize=(12,4.6))
+fig.subplots_adjust(left=0.06,right=0.98,bottom=0.13,top=0.85,wspace=0.38)
 ax = axes[0]
 xb = np.arange(12.4,19.21,0.02); yb = np.arange(13.4,19.61,0.02)
 hess_hybrid(ax,RP,G,xb,yb)
@@ -115,14 +116,43 @@ ax.plot([12,20],[12,20],':',color='0.6',lw=0.6)
 ax.set_xlim(19.2,12.4); ax.set_ylim(19.6,13.4)
 ax.set_xlabel(r'$G_{\rm RP}$'); ax.set_ylabel(r'$G$'); ax.set_title('(a) magnitude--magnitude',fontsize=9)
 ax.set_aspect('equal',adjustable='box')
-ax = axes[1]
-ub = np.arange(0.05,0.85,0.01); vb = np.arange(18.4,27.0,0.04)
-hess_hybrid(ax,u,v,ub,vb,thresh=3)
+# (b) panel (a) itself rotated 45 deg counterclockwise, axes and all.
+# Plot coordinates are (-G_RP, -G) so brighter is up/right; the rotation
+# then turns the G = G_RP diagonal vertical.
+from matplotlib.transforms import Affine2D
+from mpl_toolkits.axisartist import floating_axes
+from mpl_toolkits.axisartist.grid_finder import MaxNLocator
+def negfmt(direction,factor,values):
+    return ['%g' % (-v) for v in values]
+ext = (-19.2,-12.4,-19.6,-13.4)
+tr = Affine2D().rotate_deg(45)
+gh = floating_axes.GridHelperCurveLinear(tr,extremes=ext,grid_locator1=MaxNLocator(5),
+                                         grid_locator2=MaxNLocator(5),
+                                         tick_formatter1=negfmt,tick_formatter2=negfmt)
+pos = axes[1].get_position(); axes[1].remove()
+axr = fig.add_axes(pos,axes_class=floating_axes.FloatingAxes,grid_helper=gh)
+axr.set_aspect(1)
+aux = axr.get_aux_axes(tr)
+aux.patch = axr.patch      # clip everything to the rotated frame
+axr.patch.zorder = 0.9
+xb2 = np.arange(ext[0],ext[1]+0.001,0.02); yb2 = np.arange(ext[2],ext[3]+0.001,0.02)
+H2,_,_ = np.histogram2d(-RP,-G,bins=[xb2,yb2])
+cmap2 = plt.get_cmap('gray_r').copy(); cmap2.set_bad('white',0)
+aux.pcolormesh(xb2,yb2,np.where(H2>=4,H2,np.nan).T,cmap=cmap2,
+               norm=LogNorm(vmin=2,vmax=max(H2.max(),5)),rasterized=True,shading='flat')
+ix = np.clip(np.digitize(-RP,xb2)-1,0,len(xb2)-2); iy = np.clip(np.digitize(-G,yb2)-1,0,len(yb2)-2)
+inb = (-RP>=ext[0])&(-RP<=ext[1])&(-G>=ext[2])&(-G<=ext[3])
+sp = inb&(H2[ix,iy]<4)
+aux.plot(-RP[sp],-G[sp],'.',color='0.35',ms=1.2,mew=0,rasterized=True)
 for seg in [lab<=3,lab>=4]:
-    ax.plot((m[seg,0]-m[seg,1])/s2,(m[seg,0]+m[seg,1])/s2,'r-',lw=0.8)
-ax.set_xlim(0.05,0.85); ax.set_ylim(27.0,18.4)
-ax.set_xlabel(r'$(G-G_{\rm RP})/\sqrt{2}$'); ax.set_ylabel(r'$(G+G_{\rm RP})/\sqrt{2}$')
-ax.set_title('(b) rotated by 45$^\\circ$',fontsize=9)
+    aux.plot(-m[seg,1],-m[seg,0],'r-',lw=0.8)
+aux.plot([-20,-12],[-20,-12],':',color='0.6',lw=0.6)
+axr.axis['bottom'].label.set_text(r'$G_{\rm RP}$')
+axr.axis['left'].label.set_text(r'$G$')
+axr.axis['top'].major_ticklabels.set_visible(False)
+axr.axis['right'].major_ticklabels.set_visible(False)
+axr.set_title('(b) panel (a) rotated 45$^\circ$ counterclockwise',fontsize=9,pad=18)
+ub = np.arange(0.05,0.85,0.01); vb = np.arange(18.4,27.0,0.04)
 ax = axes[2]
 # model density: draw stars from the IMF-weighted samples, add errors that
 # follow the data's error-magnitude relation, apply the G limits
@@ -143,9 +173,9 @@ Hm,_,_ = np.histogram2d(du,dv,bins=[ub,vb])
 ax.imshow(np.where(Hm>0,Hm,np.nan).T,origin='lower',extent=[ub[0],ub[-1],vb[0],vb[-1]],aspect='auto',
           cmap='gray_r',norm=LogNorm(vmin=0.8,vmax=Hm.max()),interpolation='nearest',rasterized=True)
 ax.set_xlim(0.05,0.85); ax.set_ylim(27.0,18.4)
+ax.set_ylabel(r'$(G+G_{\rm RP})/\sqrt{2}$')
 ax.set_xlabel(r'$(G-G_{\rm RP})/\sqrt{2}$'); ax.set_title('(c) model density (IMF-weighted)',fontsize=9)
 fig.suptitle('%s: %.1f Gyr, [M/H]=%.2f, $A_V$=%.2f, $\\mu$=%.2f' % (cl,10**r['logage']/1e9,r['metal'],r['ext'],r['distmod']),fontsize=9)
-fig.tight_layout()
 fig.savefig(figdir+'/fig_magspace.pdf',dpi=300); fig.savefig(figdir+'/fig_magspace.png',dpi=150)
 plt.close(fig)
 print('figures in',figdir)
