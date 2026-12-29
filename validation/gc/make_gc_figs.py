@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """GC paper figures.  Usage: make_gc_figs.py OUTDIR CATDIR FIGDIR
 fig_gc_harris.pdf : fitted distance modulus, A_V and [M/H] vs Harris, G/RP and G/BP/RP
-fig_gc_cmds.pdf   : four example clusters with the best-fit isochrone and membership
+fig_gc_cmds.pdf   : Hess diagrams of four example clusters with the best-fit isochrone
+fig_magspace.pdf  : one cluster in (G, G_RP) magnitude space, raw and rotated 45 deg, with the model density
 """
 import sys,glob,os
 import numpy as np
@@ -32,6 +33,23 @@ plt.close(fig)
 from chronos import isochrone,magfit,likelihood as lk
 grid = isochrone.load()
 ex = [c for c in ['NGC6397','NGC5904','NGC104','NGC288'] if np.any(t['cluster']==c)]
+harris = Table.read(os.path.join(os.path.dirname(os.path.abspath(__file__)),'harris_mwgc.fits'),1)
+hid = np.char.upper(np.char.replace(np.char.strip(np.asarray(harris['ID']).astype(str)),' ','')).astype(str)
+from matplotlib.colors import LogNorm
+def hess_hybrid(ax,x,y,xb,yb,thresh=4,ms=1.2):
+    """Hess diagram (log stretch, one raster image) where a bin holds at
+    least `thresh` stars; stars in sparser bins are drawn as small dots."""
+    H,_,_ = np.histogram2d(x,y,bins=[xb,yb])
+    img = np.where(H>=thresh,H,np.nan)
+    cmap = plt.get_cmap('gray_r').copy(); cmap.set_bad('white',0)
+    ax.imshow(img.T,origin='lower',extent=[xb[0],xb[-1],yb[0],yb[-1]],aspect='auto',
+              cmap=cmap,norm=LogNorm(vmin=thresh*0.5,vmax=max(np.nanmax(H),thresh+1)),
+              interpolation='nearest',rasterized=True)
+    ix = np.clip(np.digitize(x,xb)-1,0,len(xb)-2); iy = np.clip(np.digitize(y,yb)-1,0,len(yb)-2)
+    inside = (x>=xb[0])&(x<=xb[-1])&(y>=yb[0])&(y<=yb[-1])
+    sparse = inside&(H[ix,iy]<thresh)
+    ax.plot(x[sparse],y[sparse],'.',color='0.35',ms=ms,mew=0,rasterized=True)
+    return H
 fig,axes = plt.subplots(1,len(ex),figsize=(3*len(ex),4.2),sharey=False)
 for ax,cl in zip(np.atleast_1d(axes),ex):
     r = t[(t['cluster']==cl)&(t['bandset']=='gaia3')]
@@ -40,17 +58,94 @@ for ax,cl in zip(np.atleast_1d(axes),ex):
     cat = Table.read(os.path.join(catdir,cl+'_gaiaedr3_pmcut.fits'))
     A = lambda c: np.asarray(np.ma.filled(cat[c],np.nan),float)
     G,BP,RP = A('GMAG'),A('BP'),A('RP')
-    ok = np.isfinite(G)&np.isfinite(BP)&np.isfinite(RP)&(G>=13.5)&(G<=19.5)
-    ax.plot(BP[ok]-RP[ok],G[ok],'k.',ms=0.6,alpha=0.3)
+    # same stars as the fit: outside one half-light radius, 13.5 <= G <= 19.5
+    h = harris[hid==cl.upper()][0]
+    ra0,dec0 = h['RA']*15.0,h['DEC']
+    rh = h['RH'] if h['RH']<1e5 else 1.0
+    rad = 60*np.hypot((A('RA')-ra0)*np.cos(np.deg2rad(dec0)),A('DEC')-dec0)
+    ok = np.isfinite(G)&np.isfinite(BP)&np.isfinite(RP)&(G>=13.5)&(G<=19.5)&(rad>=rh)
+    col = BP[ok]-RP[ok]
+    xlo,xhi = np.nanpercentile(col,0.5)-0.1,np.nanpercentile(col,99.5)+0.1
+    # Hess diagram: fine bins, log stretch, drawn as one raster image
+    xb = np.arange(xlo,xhi+0.01,0.01); yb = np.arange(13.4,19.61,0.02)
+    hess_hybrid(ax,col,G[ok],xb,yb)
     names = ['GAIAEDR3_GMAG','GAIAEDR3_GBPMAG','GAIAEDR3_GRPMAG']
     iso = grid(10**r['logage'],r['metal'],names=names)
     R = lk.extcoef(grid._extdict,names)
     m = np.vstack([iso.data[n] for n in names]).T+r['distmod']+r['ext']*R
     lab = np.asarray(iso.data['LABEL'])
     for seg in [lab<=3,lab>=4]:
-        ax.plot(m[seg,1]-m[seg,2],m[seg,0],'r-',lw=1)
-    ax.set_ylim(19.6,13.4); ax.set_xlim(np.nanpercentile(BP[ok]-RP[ok],0.5)-0.1,np.nanpercentile(BP[ok]-RP[ok],99.5)+0.1)
+        ax.plot(m[seg,1]-m[seg,2],m[seg,0],'r-',lw=0.8)
+    ax.set_ylim(19.6,13.4); ax.set_xlim(xlo,xhi)
     ax.set_xlabel(r'$G_{\rm BP}-G_{\rm RP}$'); ax.set_ylabel(r'$G$')
     ax.set_title('%s\n%.1f Gyr, [M/H]=%.2f, $A_V$=%.2f, $\\mu$=%.2f' % (cl,10**r['logage']/1e9,r['metal'],r['ext'],r['distmod']),fontsize=8)
-fig.tight_layout(); fig.savefig(figdir+'/fig_gc_cmds.pdf'); fig.savefig(figdir+'/fig_gc_cmds.png',dpi=150)
+fig.tight_layout(); fig.savefig(figdir+'/fig_gc_cmds.pdf',dpi=300); fig.savefig(figdir+'/fig_gc_cmds.png',dpi=150)
+
+# Magnitude-space figure: NGC 5904 in (G, G_RP).  The sequence lies along the
+# diagonal of the magnitude-magnitude plane; rotating by 45 deg gives
+# u = (G - G_RP)/sqrt2 (a color) and v = (G + G_RP)/sqrt2 (a mean magnitude),
+# so the diagram looks like a CMD.  Third panel: the model the likelihood uses
+# (IMF-weighted dense isochrone, selection, typical errors), same rotation.
+cl = 'NGC5904'
+r = t[(t['cluster']==cl)&(t['bandset']=='gaia3')][0]
+cat = Table.read(os.path.join(catdir,cl+'_gaiaedr3_pmcut.fits'))
+A = lambda c: np.asarray(np.ma.filled(cat[c],np.nan),float)
+G,BP,RP,GE,RPE = A('GMAG'),A('BP'),A('RP'),A('GERR'),A('RPERR')
+h = harris[hid==cl.upper()][0]
+rad = 60*np.hypot((A('RA')-h['RA']*15)*np.cos(np.deg2rad(h['DEC'])),A('DEC')-h['DEC'])
+ok = np.isfinite(G)&np.isfinite(BP)&np.isfinite(RP)&(G>=13.5)&(G<=19.5)&(rad>=h['RH'])
+G,RP,GE,RPE = G[ok],RP[ok],GE[ok],RPE[ok]
+s2 = np.sqrt(2)
+u,v = (G-RP)/s2,(G+RP)/s2
+names = ['GAIAEDR3_GMAG','GAIAEDR3_GRPMAG']
+iso = grid(10**r['logage'],r['metal'],names=names)
+R = lk.extcoef(grid._extdict,names)
+m = np.vstack([iso.data[n] for n in names]).T+r['distmod']+r['ext']*R
+lab = np.asarray(iso.data['LABEL'])
+dphot,dwt,dlab = lk.dense_isochrone(iso,names,dmag=0.01)
+dphot = dphot+r['distmod']+r['ext']*R
+sel = (dphot[:,0]>=13.5)&(dphot[:,0]<=19.5)
+fig,axes = plt.subplots(1,3,figsize=(11,4.3))
+ax = axes[0]
+xb = np.arange(12.4,19.21,0.02); yb = np.arange(13.4,19.61,0.02)
+hess_hybrid(ax,RP,G,xb,yb)
+for seg in [lab<=3,lab>=4]:
+    ax.plot(m[seg,1],m[seg,0],'r-',lw=0.8)
+ax.plot([12,20],[12,20],':',color='0.6',lw=0.6)
+ax.set_xlim(19.2,12.4); ax.set_ylim(19.6,13.4)
+ax.set_xlabel(r'$G_{\rm RP}$'); ax.set_ylabel(r'$G$'); ax.set_title('(a) magnitude--magnitude',fontsize=9)
+ax.set_aspect('equal',adjustable='box')
+ax = axes[1]
+ub = np.arange(0.05,0.85,0.01); vb = np.arange(18.4,27.0,0.04)
+hess_hybrid(ax,u,v,ub,vb,thresh=3)
+for seg in [lab<=3,lab>=4]:
+    ax.plot((m[seg,0]-m[seg,1])/s2,(m[seg,0]+m[seg,1])/s2,'r-',lw=0.8)
+ax.set_xlim(0.05,0.85); ax.set_ylim(27.0,18.4)
+ax.set_xlabel(r'$(G-G_{\rm RP})/\sqrt{2}$'); ax.set_ylabel(r'$(G+G_{\rm RP})/\sqrt{2}$')
+ax.set_title('(b) rotated by 45$^\\circ$',fontsize=9)
+ax = axes[2]
+# model density: draw stars from the IMF-weighted samples, add errors that
+# follow the data's error-magnitude relation, apply the G limits
+rng = np.random.default_rng(1)
+pw = dwt/np.sum(dwt)
+k = rng.choice(len(pw),400000,p=pw)
+mm = dphot[k].copy()
+order = np.argsort(G); gs = G[order]
+def errof(e,g):
+    eb = np.array([np.median(e[order][(gs>=a)&(gs<a+0.25)]) if np.sum((gs>=a)&(gs<a+0.25))>5 else np.nan for a in np.arange(13.5,19.5,0.25)])
+    cen = np.arange(13.5,19.5,0.25)+0.125; good = np.isfinite(eb)
+    return np.sqrt(np.interp(g,cen[good],eb[good])**2+0.01**2)
+mm[:,0] += errof(GE,mm[:,0])*rng.standard_normal(len(mm))
+mm[:,1] += errof(RPE,mm[:,0])*rng.standard_normal(len(mm))
+keep = (mm[:,0]>=13.5)&(mm[:,0]<=19.5)
+du,dv = (mm[keep,0]-mm[keep,1])/s2,(mm[keep,0]+mm[keep,1])/s2
+Hm,_,_ = np.histogram2d(du,dv,bins=[ub,vb])
+ax.imshow(np.where(Hm>0,Hm,np.nan).T,origin='lower',extent=[ub[0],ub[-1],vb[0],vb[-1]],aspect='auto',
+          cmap='gray_r',norm=LogNorm(vmin=0.8,vmax=Hm.max()),interpolation='nearest',rasterized=True)
+ax.set_xlim(0.05,0.85); ax.set_ylim(27.0,18.4)
+ax.set_xlabel(r'$(G-G_{\rm RP})/\sqrt{2}$'); ax.set_title('(c) model density (IMF-weighted)',fontsize=9)
+fig.suptitle('%s: %.1f Gyr, [M/H]=%.2f, $A_V$=%.2f, $\\mu$=%.2f' % (cl,10**r['logage']/1e9,r['metal'],r['ext'],r['distmod']),fontsize=9)
+fig.tight_layout()
+fig.savefig(figdir+'/fig_magspace.pdf',dpi=300); fig.savefig(figdir+'/fig_magspace.png',dpi=150)
+plt.close(fig)
 print('figures in',figdir)
