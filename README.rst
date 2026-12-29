@@ -1,4 +1,8 @@
 
+.. image:: docs/_static/logo/chronos_logo.png
+   :alt: Chronos
+   :width: 480
+
 Chronos
 =======
 

@@ -2,6 +2,10 @@
 Chronos
 *******
 
+.. image:: _static/logo/chronos_logo.png
+   :alt: Chronos logo
+   :width: 420
+
 Introduction
 ============
 |Chronos| [#f1]_ fits isochrones to the photometry of star clusters.  It
