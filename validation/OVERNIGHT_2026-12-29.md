@@ -57,6 +57,12 @@ Table parsed from the BV21 database page into `validation/gc/bv21_distances.txt`
 - outliers +0.14 to +0.22: NGC 288, 362, 1851, 2808, 6205, 6715; unchanged without the HB, mostly fitted young (log age ≈ 10.0)
   → age–distance degeneracy at the turnoff / scaled-solar models, not the HB
 
+## Old (nearest-point) vs new method, same 700 catalogs (added 2026-12-29)
+`synth/run_nearest.py` → `out_nearest` (with field), `out_nearest_rej` (3σ rejection), `out_nearest_nofield` (members only); `compare_methods.py`. 4 + ~3 core-h.
+- with field stars: old biased (log age +0.18 to +0.26, [M/H] −0.5 to −1.0, μ −0.1 to −0.3); 70–80% have |Δμ|>0.1; rejection barely helps
+- members only: old unbiased but scatter ≈0.10 log age, 0.11 mag μ, 0.23–0.28 [M/H] — and does NOT improve with more bands
+- new (with field): 20–100× smaller scatter, improves 5× from one CMD to five bands → the likelihood is what lets extra bands help
+
 ## Outputs
 - Paper draft: `~/papers/chronos/paper/ms.tex` → `ms.pdf` (compiles; figures in `figures/`, table from `figures/tab_sims.txt`)
 - Tempest: `synth/{out (v1), out2 (A), out3 (A rerun, current code), out_bin (B), out_mcmc (C)}`,

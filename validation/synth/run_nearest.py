@@ -3,7 +3,8 @@
 grid search + nearest-isochrone-point chi-square) for comparison with the
 magnitude-space likelihood.  Same cases, same stars (same seeds), same
 coarse grid as run_case.py.  Usage: run_nearest.py CASEFILE OUTDIR i0 [i1]
-Environment: CHRONOS_KINDS, CHRONOS_BANDSETS as in run_case.py."""
+Environment: CHRONOS_KINDS, CHRONOS_BANDSETS as in run_case.py; CHRONOS_REJECT=1
+(outlier rejection), CHRONOS_NOFIELD=1 (members only)."""
 import os,sys,time,traceback
 import numpy as np
 from astropy.table import Table
@@ -23,6 +24,8 @@ grid = isochrone.load()
 KINDS = os.environ.get('CHRONOS_KINDS'); KINDS = KINDS.split(':') if KINDS else None
 BSETS = os.environ.get('CHRONOS_BANDSETS'); BSETS = BSETS.split(':') if BSETS else None
 la_nodes = np.log10(grid.ages)
+REJECT = os.environ.get('CHRONOS_REJECT','0')=='1'      # old method's 3-sigma outlier rejection
+NOFIELD = os.environ.get('CHRONOS_NOFIELD','0')=='1'    # fit members only
 for c in cases[i0:i1]:
     cid,kind = c[0],c[1]
     la,mh,av,mu = map(float,c[2:6]); nst,nfd = int(c[6]),int(c[7]); binfrac = float(c[8])
@@ -39,15 +42,18 @@ for c in cases[i0:i1]:
     try:
         cat = magfit.simulate_cluster(grid,ALL,la,mh,av,mu,nstars=nst,nfield=nfd,
                                       maglim=[MAGLIM]+[np.inf]*4,binfrac=binfrac,seed=seed)
+        if NOFIELD:
+            cat = cat[np.asarray(cat['MEMBER'])]
         names = BANDS[bs]
         out,iso = chronos.fit(cat,catnames=names,isonames=names,grid=grid,
                               caterrnames=[n+'_ERR' for n in names],method='nearest',
                               ages=10**la_nodes[la_nodes>=9.4],metals=grid.metals,
-                              extinctions=[0,0.25,0.5,1.0,1.5],distmod=np.arange(10.0,19.01,0.5))
+                              extinctions=[0,0.25,0.5,1.0,1.5],distmod=np.arange(10.0,19.01,0.5),reject=REJECT)
         res['logage'] = np.log10(out['age'][0])
         res['logageerr'] = out['ageerr'][0]/(out['age'][0]*np.log(10))
         for n in ['metal','ext','distmod']:
             res[n] = out[n][0]; res[n+'err'] = out[n+'err'][0]
+        res['reject'] = REJECT; res['nofield'] = NOFIELD
         res['status'] = 'ok'
     except Exception as e:
         traceback.print_exc()
