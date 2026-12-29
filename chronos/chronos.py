@@ -233,7 +233,7 @@ def gridsearch(cat,catnames,grid,isonames,caterrnames=None,
             elif n.lower()=='logage':
                 ages = [10**fixed[n]]
             elif n.lower()=='metal' or n.lower()=='feh' or n.lower()=='fe_h':
-                metal = [fixed[n]]
+                metals = [fixed[n]]
             elif n.lower()=='ext' or n.lower()=='extinction':
                 extinctions = [fixed[n]]
             elif n.lower()=='distance' or n.lower()=='dist':
@@ -247,7 +247,7 @@ def gridsearch(cat,catnames,grid,isonames,caterrnames=None,
     ndistmod = len(distmod)
 
     if extdict is None:
-        extdict = extinction.load()
+        extdict = extinction.load()[0]
         
     ncat = len(cat)
 
@@ -290,7 +290,7 @@ def gridsearch(cat,catnames,grid,isonames,caterrnames=None,
                     # to trim them out (e.g., horizontal branch, AGB)
                     
     # Get the best match
-    bestind = np.argmin(sumdist)
+    bestind = np.argmin(chisq)
     bestind2 = np.unravel_index(bestind,sumdist.shape)
     bestvals = [ages[bestind2[0]], metals[bestind2[1]], extinctions[bestind2[2]], distmod[bestind2[3]]]
     bestchisq = chisq.ravel()[bestind]
@@ -406,6 +406,7 @@ def emcee_lnprior(theta, grid):
     inside = True
     inside &= (theta[0]>=grid.minage and theta[0]<=grid.maxage)
     inside &= (theta[1]>=grid.minmetal and theta[1]<=grid.maxmetal)
+    inside &= (theta[2]>=0)
     # no distmod limits
     inside &= (theta[3]>=0)
     if inside:
@@ -480,16 +481,16 @@ def funiso(theta,cphot,cphoterr,grid,isonames,fixpars,fixparvals,verbose=False):
     if verbose:
         print('funiso: ',pars)
     
+    # Bad input parameter values (check before calling the grid, which raises)
+    if (pars[0]<grid.minage or pars[0]>grid.maxage) or (pars[1]<grid.minmetal or pars[1]>grid.maxmetal) or \
+       (pars[2]<0):
+        return np.inf, np.zeros(nfreepars,float)
+
     # Original model
     iso0 = grid(*pars)
     isophot0 = isophotprep(iso0,isonames)
     sumdist0,meddist0,chisq0,dist0 = isocomparison(cphot,isophot0,cphoterr)
     lnlike0 = 0.5*chisq0
-
-    # Bad input parameter values
-    if (pars[0]<grid.minage or pars[0]>grid.maxage) or (pars[1]<grid.minmetal or pars[1]>grid.maxmetal) or \
-       (pars[2]<0):
-        return np.inf, np.array(4,float)
     
     
     # Derivative in age
@@ -497,7 +498,7 @@ def funiso(theta,cphot,cphoterr,grid,isonames,fixpars,fixparvals,verbose=False):
         pars1 = np.array(pars).copy()
         step = 0.05*pars[0]
         if pars1[0]+step>grid.maxage:
-            step -= step     
+            step = -step     
         pars1[0] += step
         iso1 = grid(*pars1)
         isophot1 = isophotprep(iso1,isonames)
@@ -511,7 +512,7 @@ def funiso(theta,cphot,cphoterr,grid,isonames,fixpars,fixparvals,verbose=False):
         pars2 = np.array(pars).copy()
         step = 0.05
         if pars2[1]+step>grid.maxmetal:
-            step -= step     
+            step = -step     
         pars2[1] += step
         iso2 = grid(*pars2)
         isophot2 = isophotprep(iso2,isonames)
@@ -572,7 +573,7 @@ def gradiso(theta,cphot,cphoterr,grid,isonames,fixpars,fixparvals):
         pars1 = np.array(pars).copy()
         step = 0.05*pars[0]
         if pars1[0]+step>grid.maxage:
-            step -= step        
+            step = -step        
         pars1[0] += step
         iso1 = grid(*pars1)
         isophot1 = isophotprep(iso1,isonames)
@@ -588,7 +589,7 @@ def gradiso(theta,cphot,cphoterr,grid,isonames,fixpars,fixparvals):
         pars2 = np.array(pars).copy()
         step = 0.05
         if pars2[1]+step>grid.maxmetal:
-            step -= step
+            step = -step
         pars2[1] += step
         iso2 = grid(*pars2)
         isophot2 = isophotprep(iso2,isonames)
@@ -617,7 +618,7 @@ def gradiso(theta,cphot,cphoterr,grid,isonames,fixpars,fixparvals):
         iso4 = iso0.copy()
         step = 0.05
         iso4.distmod += step
-        isophot4 = isophotprep(iso1,isonames)
+        isophot4 = isophotprep(iso4,isonames)
         sumdist4,meddist4,chisq4,dist4 = isocomparison(cphot,isophot4,cphoterr)
         lnlike4 = -0.5*chisq4        
         #jac[:,pcount] = dist4-dist0
@@ -658,7 +659,7 @@ def hessiso(theta,cphot,cphoterr,grid,isonames,fixpars,fixparvals,diag=False):
         # Second loop
         for j in np.arange(0,i+1):
             jpar = freeparsind[j]
-            jstep = steps[ipar]
+            jstep = steps[jpar]
             # Make sure steps don't go beyond boundaries
             if jpar==0 and (pars[0]+2*jstep)>grid.maxage:
                 jstep = -jstep
@@ -752,6 +753,7 @@ def hessiso(theta,cphot,cphoterr,grid,isonames,fixpars,fixparvals,diag=False):
                 pars3[ipar] += istep
                 pars3[jpar] += jstep
                 if ipar>=2 and jpar>=2:
+                    iso3 = iso0.copy()
                     if ipar==2:
                         iso3.ext += istep
                     elif ipar==3:
@@ -802,7 +804,7 @@ def fit_mle(cat,catnames,grid,isonames,initpar,caterrnames=None,fixed=None,verbo
                 fixpars[3] = True                
             elif n.lower()=='distmod':
                 initpar[3] = fixed[n]
-                fixpars[4] = True
+                fixpars[3] = True
     nfixpars = np.sum(fixpars)
     nfreepars = np.sum(~fixpars)
     freeparsind, = np.where(fixpars==False)
@@ -855,8 +857,11 @@ def fit_mle(cat,catnames,grid,isonames,initpar,caterrnames=None,fixed=None,verbo
     # var = (-E[H])^-1
     # Standard errors of the estimators are the sqrt() of the diagnoal terms
     # in the variance-covariance matrix.
-    hess = hessiso(theta,cphot,cphoterr,grid,isonames,fixpars,fixparvals,diag=True)
-    thetaerr = np.sqrt(1/np.diag(hess))
+    hess = hessiso(theta,cphot,cphoterr,grid,isonames,fixpars,fixparvals,diag=False)
+    try:
+        thetaerr = np.sqrt(np.abs(np.diag(np.linalg.inv(hess))))
+    except np.linalg.LinAlgError:
+        thetaerr = np.full(nfreepars,np.nan)
     parerr = np.zeros(4,float)
     parerr[freeparsind] = thetaerr
 
@@ -944,12 +949,12 @@ def fit_mcmc(cat,catnames,grid,isonames,caterrnames=None,initpar=None,
                 fixpars[3] = True                
             elif n.lower()=='distmod':
                 initpar[3] = fixed[n]
-                fixpars[4] = True
+                fixpars[3] = True
     nfixpars = np.sum(fixpars)
     nfreepars = np.sum(~fixpars)
     
     # Set up the MCMC sampler
-    ndim, nwalkers = nfreepars, 20
+    ndim, nwalkers = nfreepars, max(32,4*nfreepars)
     delta = np.array([initpar[0]*0.25, 0.2, 0.2, 0.2])
     if nfixpars>0:
         fixparsind, = np.where(fixpars==True)        
@@ -968,7 +973,7 @@ def fit_mcmc(cat,catnames,grid,isonames,caterrnames=None,initpar=None,
     if cornername is not None: steps=np.maximum(steps,500)  # at least 500 steps
     out = sampler.run_mcmc(pos, steps)
     
-    samples = sampler.chain[:, np.int(steps/2):, :].reshape((-1, ndim))
+    samples = sampler.chain[:, int(steps/2):, :].reshape((-1, ndim))
 
     # Get the median and stddev values
     pars = np.zeros(ndim,float)
@@ -1118,9 +1123,14 @@ def cmdfigure(figfile,cat,catnames,iso,isonames,out,annotlabels=None,figsize=10,
 def fit(cat,catnames=None,isonames=None,grid=None,caterrnames=None,
         ages=None,metals=None,extinctions=None,distmod=None,initpar=None,
         fixed=None,extdict=None,msteps=100,cornername=None,figfile=None,
-        mcmc=False,reject=False,nsigrej=3.0,verbose=False):
+        mcmc=False,reject=False,nsigrej=3.0,method='mag',sigsys=0.01,maglim=None,
+        verbose=False):
     """
     Automated isochrone fitting to photometric data.
+
+    method='mag' (default) uses the multi-band magnitude-space likelihood in
+    magfit.py (IMF-weighted dense isochrone, per-band errors, field-star term).
+    method='nearest' is the original nearest-isochrone-point chi-square.
 
     Parameters
     ----------
@@ -1184,7 +1194,7 @@ def fit(cat,catnames=None,isonames=None,grid=None,caterrnames=None,
     if grid is None:
         grid = isochrone.load()
     if extdict is None:
-        extdict = extinction.load()
+        extdict = extinction.load()[0]
 
     # don't necessarily have to input the catnames and isonames if you give the catalog column names the
     # same names as the isochrone names.  Can then match them automatically.
@@ -1208,6 +1218,18 @@ def fit(cat,catnames=None,isonames=None,grid=None,caterrnames=None,
         if caterrnames is not None:
             print('Photometric uncertainty columns: '+', '.join(caterrnames))
         print('Isochrone columns: '+', '.join(isonames))
+
+    if method=='mag':
+        from . import magfit
+        if initpar is not None:
+            initpar = [np.log10(initpar[0])]+list(initpar[1:])
+        out,like = magfit.fit(cat,catnames,grid,isonames,caterrnames=caterrnames,
+                              sigsys=sigsys,maglim=maglim,initpar=initpar,fixed=fixed,
+                              mcmc=mcmc,nsteps=max(msteps,500) if mcmc else 0,verbose=verbose)
+        bestiso = grid(out['age'][0],out['metal'][0],out['ext'][0],out['distmod'][0],names=isonames)
+        if figfile is not None:
+            cmdfigure(figfile,cat,catnames,bestiso,isonames,out,verbose=verbose)
+        return out,bestiso
 
     if initpar is not None and verbose:
         print(' ')
@@ -1239,7 +1261,7 @@ def fit(cat,catnames=None,isonames=None,grid=None,caterrnames=None,
 
     # Outlier rejection
     if reject:
-        bestiso = grid(bestval[0],bestval[1],bestval[2],bestval[3])
+        bestiso = grid(*lsqpars)
         newcat = outlier_rejection(cat,catnames,bestiso,isonames,
                                    errnames=caterrnames,nsig=nsigrej,
                                    verbose=verbose)

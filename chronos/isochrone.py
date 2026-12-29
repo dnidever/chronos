@@ -254,14 +254,14 @@ def isointerp(grid,age,metal,names=None,minlabel=1,maxlabel=7,verbose=False):
             hiaind = np.min(hiaind)
         if nhiaind==0:  # at upper edge
             loaind, = np.where(grid.ages < age)
-            loaind = np.min(loaind)
+            loaind = np.max(loaind)
             hiaind, = np.where(grid.ages >= age)
             hiaind = np.max(hiaind)
         loage = grid.ages[loaind]
         hiage = grid.ages[hiaind]
     # Metals
     #  check for exact match
-    if metal in grid.ages:
+    if metal in grid.metals:
         lomind = dln.first_el(np.where(grid.metals==metal)[0])
         himind = None
         lometal = grid.metals[lomind]
@@ -274,7 +274,7 @@ def isointerp(grid,age,metal,names=None,minlabel=1,maxlabel=7,verbose=False):
             himind = np.min(himind)
         if nhimind==0:  # at upper edge
             lomind, = np.where(grid.metals < metal)
-            lomind = np.min(lomind)
+            lomind = np.max(lomind)
             himind, = np.where(grid.metals >= metal)
             himind = np.max(himind)
         lometal = grid.metals[lomind]
@@ -301,14 +301,14 @@ def isointerp(grid,age,metal,names=None,minlabel=1,maxlabel=7,verbose=False):
                 print('Interpolating between ages for low metallicity (%6.3f): %6.2e and %6.2e' % (lometal,loage,hiage))
             iso1 = grid._data[grid._index[grid._ind2ind1[loaind,lomind]]]
             iso2 = grid._data[grid._index[grid._ind2ind1[hiaind,lomind]]]
-            frac = (age-loage)/(hiage-loage)
+            frac = (np.log10(age)-np.log10(loage))/(np.log10(hiage)-np.log10(loage))  # interpolate in log(age)
             isolom = isointerp2(iso1,iso2,frac,names,minlabel=minlabel,maxlabel=maxlabel,verbose=verbose)
             # high metallicity
             if verbose:
                 print('Interpolating between ages for high metallicity (%6.3f): %6.2e and %6.2e' % (himetal,loage,hiage))        
             iso1 = grid._data[grid._index[grid._ind2ind1[loaind,himind]]]
             iso2 = grid._data[grid._index[grid._ind2ind1[hiaind,himind]]]
-            frac = (age-loage)/(hiage-loage)
+            frac = (np.log10(age)-np.log10(loage))/(np.log10(hiage)-np.log10(loage))  # interpolate in log(age)
             isohim = isointerp2(iso1,iso2,frac,names,minlabel=minlabel,maxlabel=maxlabel,verbose=verbose)
         # Single metallicity
         else:
@@ -316,7 +316,7 @@ def isointerp(grid,age,metal,names=None,minlabel=1,maxlabel=7,verbose=False):
                 print('Interpolating between ages for metallicity (%6.3f): %6.2e and %6.2e' % (lometal,loage,hiage))
             iso1 = grid._data[grid._index[grid._ind2ind1[loaind,lomind]]]
             iso2 = grid._data[grid._index[grid._ind2ind1[hiaind,lomind]]]
-            frac = (age-loage)/(hiage-loage)
+            frac = (np.log10(age)-np.log10(loage))/(np.log10(hiage)-np.log10(loage))  # interpolate in log(age)
             isolom = isointerp2(iso1,iso2,frac,names,minlabel=minlabel,maxlabel=maxlabel,verbose=verbose)
     # Single age, two metallicities
     else:
@@ -591,8 +591,12 @@ def smoothsynth(isolist,totmass,photnames=None,verbose=False):
         for n in interpnames:
             kind = 'quadratic'
             if np.min(nlab)<3: kind='linear'
+            #try:
             data1 = interp1d(indx1,iso1[n][lab1],kind=kind)(newindx)
             data2 = interp1d(indx2,iso2[n][lab2],kind=kind)(newindx)
+            #except:
+            #    print('smoothsynth problem')
+            #    import pdb; pdb.set_trace()
             # use linear interpolation to the value at FRAC
             if niso==2:
                 data = data1*(1-frac)+data2*frac
@@ -899,6 +903,8 @@ class IsoGrid:
                 ind = aind[mind]
                 ind = ind[np.argsort(ind)]  # MAKE SURE they are SORTED!
                 #ind, = np.where((iso['AGE']==a) & (iso['METAL']==m))
+                # Sometimes there are still points that are out of order
+                #dlabel = self._data[ind]['LABEL']
                 index.append(ind)
                 allages.append(a)
                 allmetals.append(m)
@@ -962,9 +968,21 @@ class IsoGrid:
         metal = self.metals[item[1]]
         return self(age,metal)
             
+    @property
+    def fast(self):
+        """ FastInterp object (built on first use, ~1 s)."""
+        if getattr(self,'_fast',None) is None:
+            self._fast = FastInterp(self,minlabel=1,maxlabel=7)
+        return self._fast
+
     def __call__(self,age,metal,ext=None,distmod=None,names=None,system=None,
-                 closest=False,verbose=False):
-        """ Return the isochrone for this age and metallicity."""
+                 closest=False,minlabel=1,maxlabel=7,fast=True,verbose=False):
+        """ Return the isochrone for this age and metallicity.
+
+        Only evolutionary phases minlabel<=LABEL<=maxlabel are returned, for grid
+        nodes as well as interpolated isochrones, so the model does not change
+        discontinuously when a parameter lands exactly on a grid value.
+        """
 
         # Check that the requested values are inside our grid
         if age<self.agerange[0] or age>self.agerange[1] or metal<self.metalrange[0] or metal>self.metalrange[1]:
@@ -1004,6 +1022,7 @@ class IsoGrid:
             ind1 = self._ind2ind1[aind[0],mind[0]]
             index = self._index[ind1]
             iso = self._data[index]
+            iso = iso[(iso['LABEL']>=minlabel) & (iso['LABEL']<=maxlabel)]
 
             # Initialize the output catalog
             niso = len(iso)
@@ -1030,12 +1049,20 @@ class IsoGrid:
         #    aind = np.argmin(np.abs(self.ages-age))
         #    mind = np.argmin(np.abs(self.metals-metal))
         #    ind1 = self._ind2ind1[aind,mind]
-        if age in self.ages and metal in self.metals:
+        if fast and minlabel>=self.fast.minlabel and maxlabel<=self.fast.maxlabel:
+            # precomputed numpy interpolation (also used at grid nodes, so the
+            # model is the same function everywhere)
+            if verbose:
+                print('Fast interpolation')
+            tab = self.fast.table(np.log10(age),metal,names=names,minlabel=minlabel,maxlabel=maxlabel)
+            outiso = Isochrone(tab,extdict=self._extdict)
+        elif age in self.ages and metal in self.metals:
             aind, = np.where(self.ages==age)
             mind, = np.where(self.metals==metal)
             ind1 = self._ind2ind1[aind[0],mind[0]]
             index = self._index[ind1]
             iso = self._data[index]
+            iso = iso[(iso['LABEL']>=minlabel) & (iso['LABEL']<=maxlabel)]
 
             if verbose:
                 print('Exact match for age=%6.2e, metal=%6.3f' % (age,metal))
@@ -1054,7 +1081,7 @@ class IsoGrid:
         else:
             if verbose:
                 print('Interpolating')
-            outiso = self.interp(age,metal,names=names,verbose=verbose)
+            outiso = self.interp(age,metal,names=names,minlabel=minlabel,maxlabel=maxlabel,verbose=verbose)
             outiso._extdict = self._extdict
             
         # Add distance modulus and extinction
@@ -1135,14 +1162,14 @@ class IsoGrid:
                 hiaind = np.min(hiaind)
             if nhiaind==0:  # at upper edge
                 loaind, = np.where(self.ages < age)
-                loaind = np.min(loaind)
+                loaind = np.max(loaind)
                 hiaind, = np.where(self.ages >= age)
                 hiaind = np.max(hiaind)
             loage = self.ages[loaind]
             hiage = self.ages[hiaind]
         # Metals
         #  check for exact match
-        if metal in self.ages:
+        if metal in self.metals:
             lomind, = np.where(self.metals==metal)
             himind = None
             lometal = self.metals[lomind[0]]
@@ -1155,7 +1182,7 @@ class IsoGrid:
                 himind = np.min(himind)
             if nhimind==0:  # at upper edge
                 lomind, = np.where(self.metals < metal)
-                lomind = np.min(lomind)
+                lomind = np.max(lomind)
                 himind, = np.where(self.metals >= metal)
                 himind = np.max(himind)
             lometal = self.metals[lomind]
@@ -1184,3 +1211,144 @@ class IsoGrid:
     
     #def write(self):
     #  write to file and keep index as well
+
+
+class FastInterp:
+    """
+    Fast isochrone interpolation with precomputed numpy arrays.
+
+    Each grid isochrone is split by evolutionary label, and each label's
+    segment is resampled once onto a fixed set of points in normalized initial
+    mass, x = (MINI-min)/(max-min) within the label (the same independent
+    variable isointerp2 uses).  The x points per label are quantiles of the
+    pooled x values of all grid isochrones, so the sampling follows where the
+    original points are dense.  After that, an isochrone at any (age, metal)
+    is a bilinear average of four arrays in (log age, metal), with the label
+    present only if all contributing nodes have it.
+
+    The result differs from isointerp() only by linear (instead of quadratic)
+    resampling within each label, well below photometric errors.
+    """
+
+    COLUMNS = ['MINI','INT_IMF','MASS','LOGTE','LOGL','LOGG']
+
+    def __init__(self,grid,minlabel=1,maxlabel=7,oversample=2):
+        self.minlabel = minlabel
+        self.maxlabel = maxlabel
+        self.logages = np.log10(grid.ages)
+        self.metals = np.asarray(grid.metals,float)
+        self.columns = self.COLUMNS+list(grid.bands)
+        self.colindex = {c:i for i,c in enumerate(self.columns)}
+        nage,nmet = len(self.logages),len(self.metals)
+        data = grid._data
+        allcols = np.vstack([np.asarray(data[c],float) for c in self.columns]).T
+        label = np.asarray(data['LABEL']).astype(int)
+        mini = np.asarray(data['MINI'],float)
+        labels = np.arange(minlabel,maxlabel+1)
+
+        # pooled x values per label -> sample points
+        xs = {l:[] for l in labels}
+        nmax = {l:0 for l in labels}
+        segs = {}
+        for i in range(nage):
+            for j in range(nmet):
+                ind = grid._index[grid._ind2ind1[i,j]]
+                for l in labels:
+                    sel = ind[label[ind]==l]
+                    if len(sel)==0:
+                        continue
+                    sel = sel[np.argsort(mini[sel],kind='stable')]
+                    m = mini[sel]
+                    x = (m-m[0])/(m[-1]-m[0]) if len(sel)>1 and m[-1]>m[0] else np.zeros(len(sel))
+                    segs[(i,j,l)] = (x,allcols[sel])
+                    xs[l].append(x)
+                    nmax[l] = max(nmax[l],len(sel))
+        self.xgrid = {}
+        for l in labels:
+            if nmax[l]==0:
+                continue
+            npts = max(2,oversample*nmax[l])
+            pooled = np.unique(np.concatenate(xs[l]))
+            q = np.quantile(pooled,np.linspace(0,1,npts))
+            q[0],q[-1] = 0.0,1.0
+            self.xgrid[l] = np.unique(q)
+        self.labels = [l for l in labels if l in self.xgrid]
+        self.offsets = {}
+        n = 0
+        for l in self.labels:
+            self.offsets[l] = (n,n+len(self.xgrid[l]))
+            n += len(self.xgrid[l])
+        self.npoints = n
+        # resampled cube (nage,nmet,npoints,ncol) and label presence
+        ncol = len(self.columns)
+        self.cube = np.zeros((nage,nmet,n,ncol),np.float32)
+        self.has = np.zeros((nage,nmet,len(self.labels)),bool)
+        for (i,j,l),(x,vals) in segs.items():
+            if l not in self.offsets:
+                continue
+            a,b = self.offsets[l]
+            xg = self.xgrid[l]
+            if len(x)==1 or np.all(x==x[0]):
+                self.cube[i,j,a:b,:] = vals.mean(axis=0)
+            else:
+                # x can repeat at ties in MINI; np.interp needs increasing x
+                xu,first = np.unique(x,return_index=True)
+                for c in range(ncol):
+                    self.cube[i,j,a:b,c] = np.interp(xg,xu,vals[first,c])
+            self.has[i,j,self.labels.index(l)] = True
+        self.pointlabel = np.concatenate([np.full(len(self.xgrid[l]),l) for l in self.labels])
+
+    def weights(self,logage,metal):
+        """ Bilinear weights: list of (i, j, w) with w>0."""
+        la,mt = self.logages,self.metals
+        if not (la[0]<=logage<=la[-1]) or not (mt[0]<=metal<=mt[-1]):
+            raise ValueError('logage=%.3f metal=%.3f is outside the grid' % (logage,metal))
+        i = int(np.clip(np.searchsorted(la,logage)-1,0,len(la)-2))
+        j = int(np.clip(np.searchsorted(mt,metal)-1,0,len(mt)-2))
+        fa = (logage-la[i])/(la[i+1]-la[i])
+        fm = (metal-mt[j])/(mt[j+1]-mt[j])
+        out = []
+        for di,wa in ((0,1-fa),(1,fa)):
+            for dj,wm in ((0,1-fm),(1,fm)):
+                w = wa*wm
+                if w>1e-12:
+                    out.append((i+di,j+dj,w))
+        return out
+
+    def __call__(self,logage,metal,names=None,minlabel=None,maxlabel=None):
+        """
+        Interpolated isochrone as (columns dict of arrays, LABEL array).
+        Only labels present in every contributing node (and inside
+        minlabel..maxlabel) are returned.
+        """
+        wts = self.weights(logage,metal)
+        keep = np.ones(len(self.labels),bool)
+        for i,j,w in wts:
+            keep &= self.has[i,j]
+        if minlabel is not None:
+            keep &= np.array(self.labels)>=minlabel
+        if maxlabel is not None:
+            keep &= np.array(self.labels)<=maxlabel
+        cols = self.COLUMNS+(list(names) if names is not None else self.columns[len(self.COLUMNS):])
+        ci = [self.colindex[c] for c in cols]
+        rows = np.concatenate([np.arange(*self.offsets[l]) for l,k in zip(self.labels,keep) if k]) \
+               if np.any(keep) else np.zeros(0,int)
+        vals = 0.0
+        for i,j,w in wts:
+            vals = vals + w*self.cube[i,j][np.ix_(rows,ci)].astype(float)
+        out = {c:vals[:,k] for k,c in enumerate(cols)}
+        return out,self.pointlabel[rows]
+
+    def table(self,logage,metal,names=None,minlabel=None,maxlabel=None):
+        """ Interpolated isochrone as an astropy Table (IsoGrid column layout)."""
+        cols,lab = self(logage,metal,names=names,minlabel=minlabel,maxlabel=maxlabel)
+        tab = Table()
+        tab['AGE'] = np.full(len(lab),10**logage)
+        tab['METAL'] = np.full(len(lab),float(metal))
+        for c in self.COLUMNS:
+            tab[c] = cols[c]
+        tab['LABEL'] = lab
+        for c in cols:
+            if c not in self.COLUMNS:
+                tab[c] = cols[c]
+        return tab

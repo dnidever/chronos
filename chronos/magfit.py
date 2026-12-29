@@ -1,0 +1,393 @@
+#!/usr/bin/env python
+
+"""MAGFIT.PY - Fit isochrones to multi-band photometry in magnitude space
+
+Uses the likelihood in likelihood.py.  The parameters are
+[log10(age/yr), [M/H], A_V, distance modulus]; the cluster fraction is
+profiled (set to its best value at each step).
+"""
+
+import numpy as np
+import scipy.optimize
+from astropy.table import Table
+from . import likelihood as lk
+
+PARNAMES = ['logage','metal','ext','distmod']
+
+
+def parse_fixed(fixed):
+    """
+    Turn a dictionary of fixed values into {index: value} in the
+    [logage, metal, ext, distmod] parameter space.
+    Accepted keys: age (years), logage, metal/feh/fe_h/mh, ext/extinction/av,
+    distance/dist (kpc), distmod.
+    """
+    out = {}
+    if fixed is None:
+        return out
+    for n,v in fixed.items():
+        k = n.lower()
+        if k=='age':
+            out[0] = np.log10(v)
+        elif k=='logage':
+            out[0] = float(v)
+        elif k in ('metal','feh','fe_h','mh'):
+            out[1] = float(v)
+        elif k in ('ext','extinction','av'):
+            out[2] = float(v)
+        elif k in ('distance','dist'):
+            out[3] = 5*np.log10(v*1e3)-5
+        elif k=='distmod':
+            out[3] = float(v)
+        elif k in ('dav','sigav','diffred'):
+            out[4] = float(v)
+        else:
+            raise ValueError('Unknown fixed parameter '+n)
+    return out
+
+
+def _full(theta,free,fixvals):
+    # internal parameter vector: [logage, metal, ext, distmod, dav]
+    p = np.zeros(5)
+    p[free] = theta
+    for i,v in fixvals.items():
+        p[i] = v
+    return p
+
+
+def numerical_hessian(f,x,steps):
+    """ Central-difference Hessian of f at x."""
+    x = np.asarray(x,float)
+    n = len(x)
+    h = np.zeros((n,n))
+    f0 = f(x)
+    for i in range(n):
+        ei = np.zeros(n); ei[i] = steps[i]
+        fp,fm = f(x+ei),f(x-ei)
+        h[i,i] = (fp-2*f0+fm)/steps[i]**2
+        for j in range(i):
+            ej = np.zeros(n); ej[j] = steps[j]
+            fpp = f(x+ei+ej); fpm = f(x+ei-ej)
+            fmp = f(x-ei+ej); fmm = f(x-ei-ej)
+            h[i,j] = h[j,i] = (fpp-fpm-fmp+fmm)/(4*steps[i]*steps[j])
+    return h
+
+
+def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brightlim=None,limwidth=0.05,
+        initpar=None,fixed=None,logages=None,metals=None,avs=None,mus=None,
+        dmag=0.02,knn=64,nstart=6,coarse_like=True,binaries=False,maxlabel=7,diffred=False,mcmc=False,nwalkers=32,nsteps=2000,burn=None,
+        verbose=False):
+    """
+    Fit an isochrone to multi-band photometry in magnitude space.
+
+    Parameters
+    ----------
+    cat : table
+       Catalog of the cluster region (members and field stars).
+    catnames, isonames : list
+       Matching photometry columns in the catalog and the isochrone grid.
+    grid : IsoGrid
+    caterrnames : list, optional
+       Per-band uncertainty columns.
+    sigsys : float, optional
+       Systematic floor added in quadrature to every band (covers calibration
+       and isochrone errors).  Default 0.01 mag.
+    brightlim : float or list, optional
+       Bright limit per band.  Default None.
+    limwidth : float, optional
+       Width of the soft selection edges.  Default 0.05 mag.
+    maglim : float or list, optional
+       Faint limit per band.  Default is the faintest value in the data.
+    initpar : list, optional
+       Starting [logage, metal, ext, distmod].  If None, a coarse scan is run.
+    fixed : dict, optional
+       Fixed parameters (see parse_fixed).
+    logages, metals, avs, mus : arrays, optional
+       Coarse-scan grids.  Defaults: grid ages with 8<=logage<=max, all grid
+       metallicities, A_V in [0,0.1,0.25,0.5,1,2], distmod 5-22 in 0.5 steps.
+    dmag, knn : optional
+       Isochrone sampling step and number of neighbours (see MagLikelihood).
+    binaries : bool, optional
+       Model unresolved binaries (see MagLikelihood).  Default False.
+    diffred : bool, optional
+       Fit a differential-reddening spread sigma(A_V) (output column 'dav').
+       Default False.
+    maxlabel : int, optional
+       Last evolutionary phase in the model: 7 (default) through the early
+       AGB, 3 for the MS, SGB and RGB only (e.g., when the models' horizontal
+       branch does not match the cluster's).
+    nstart : int, optional
+       Number of coarse-scan starting points refined (split between the two
+       scans).  Default 6.
+    coarse_like : bool, optional
+       Also run the likelihood-based coarse scan.  Default True.
+    mcmc : bool, optional
+       Run emcee for the uncertainties.  Default False (Hessian errors).
+
+    Returns
+    -------
+    out : table
+       Best values, uncertainties, cluster fraction, log likelihood.
+    like : MagLikelihood
+       The likelihood object (has the data and model).
+    """
+    phot,err,good = lk.photprep(cat,catnames,caterrnames,sigsys=sigsys)
+    if verbose:
+        print('Using %d of %d stars, bands: %s' % (len(phot),len(cat),', '.join(catnames)))
+    like = lk.MagLikelihood(phot,err,grid,isonames,maglim=maglim,brightlim=brightlim,
+                            limwidth=limwidth,dmag=dmag,knn=knn,binaries=binaries,maxlabel=maxlabel,
+                            diffred=diffred)
+
+    fixvals = parse_fixed(fixed)
+    if not diffred:
+        fixvals[4] = 0.0
+    free = np.array([i for i in range(5) if i not in fixvals])
+    lp = (lambda p: p) if diffred else (lambda p: p[:4])   # what the likelihood takes
+
+    # Coarse scan
+    if initpar is None:
+        if logages is None:
+            la = np.log10(grid.ages)
+            logages = la[la>=8.0]
+        if metals is None:
+            metals = grid.metals
+        if avs is None:
+            avs = np.array([0,0.1,0.25,0.5,1.0,2.0])
+        if mus is None:
+            mus = np.arange(5.0,22.01,0.5)
+        grids = [np.atleast_1d(logages),np.atleast_1d(metals),np.atleast_1d(avs),np.atleast_1d(mus)]
+        for i,v in fixvals.items():
+            if i<4:          # the scans cover the four main parameters
+                grids[i] = np.array([v])
+        # Two coarse scans (fast nearest-neighbour score, and the likelihood on
+        # a subsample with inflated errors); the best (A_V, distmod) of the
+        # best (age, metal) cells of each are refined.  One start is not
+        # enough: the age-extinction-distance degeneracy and field stars
+        # leave separate local maxima.
+        start,score = like.coarse_scan(*grids,verbose=verbose)
+        starts = _best_cells(score,grids,(nstart+1)//2)
+        if coarse_like:
+            start2,score2 = like.coarse_scan_like(*grids,verbose=verbose)
+            for st in _best_cells(score2,grids,nstart//2+1):
+                if not any(np.allclose(st,x) for x in starts):
+                    starts.append(st)
+        if verbose:
+            print('Coarse scan best: logage=%.3f metal=%.2f A_V=%.2f distmod=%.2f' % tuple(start))
+    else:
+        start = np.zeros(5)
+        start[:len(initpar)] = np.asarray(initpar,float)
+        if diffred and len(initpar)<5:
+            start[4] = 0.1
+        for i,v in fixvals.items():
+            start[i] = v
+        starts = [start]
+
+    def nll(theta):
+        ll = like.lnlike(lp(_full(theta,free,fixvals)))
+        return -ll if np.isfinite(ll) else 1e30
+
+    def simplex_for(x0,scale):
+        # step inward at the grid edges so no vertex is clipped onto another
+        lo,hi = _bounds(free,grid)
+        verts = [x0]
+        for i in range(len(x0)):
+            v = x0.copy()
+            v[i] = x0[i]+scale[i] if x0[i]+scale[i]<=hi[i] else x0[i]-scale[i]
+            verts.append(v)
+        return np.array([_nudge_inside(v,free,grid) for v in verts])
+
+    def nelder_mead(x0,scale,xatol,fatol):
+        x0 = _nudge_inside(np.asarray(x0,float),free,grid)
+        return scipy.optimize.minimize(nll,x0,method='Nelder-Mead',
+                                       options={'initial_simplex':simplex_for(x0,scale),'xatol':xatol,
+                                                'fatol':fatol,'maxiter':2000,'maxfev':4000})
+
+    # Refine with Nelder-Mead (likelihood has kinks at grid nodes, so avoid
+    # gradient methods): a loose pass from every start, then two tighter
+    # passes from the best one.
+    scale = np.array([0.1,0.15,0.05,0.1,0.05])[free]
+    starts = [list(st[:4])+[st[4] if len(st)>4 else (0.1 if diffred else 0.0)] for st in starts]
+    if len(starts)==0:
+        raise ValueError('The coarse scan found no valid starting point')
+    trials = [nelder_mead(np.array(st,float)[free],scale,1e-2,0.5) for st in starts]
+    res = min(trials,key=lambda r: r.fun)
+    if verbose:
+        for st,r in zip(starts,trials):
+            print('  start',np.round(st,3),'-> lnL=%.2f' % -r.fun)
+    for it in range(2):
+        scale = scale*0.3
+        res = nelder_mead(res.x,scale,1e-3,1e-2)
+    nstartused = len(starts)
+    best = _full(res.x,free,fixvals)
+    lnlmax,fc = like.lnlike(lp(best),return_fc=True)
+    if verbose:
+        print('ML: logage=%.3f metal=%.3f A_V=%.3f distmod=%.3f sigAV=%.3f fc=%.3f lnL=%.2f' % (*best,fc,lnlmax))
+
+    # Uncertainties
+    perr = np.full(5,np.nan)
+    cov = None
+    if mcmc:
+        samples,lnp = run_mcmc(like,best,free,fixvals,nwalkers=nwalkers,nsteps=nsteps,burn=burn,verbose=verbose)
+        med = np.median(samples,axis=0)
+        lo,hi = np.percentile(samples,[16,84],axis=0)
+        perr[free] = 0.5*(hi-lo)
+        cov = np.cov(samples.T)
+    else:
+        steps = np.array([0.02,0.02,0.01,0.01,0.01])[free]
+        try:
+            h = numerical_hessian(nll,res.x,steps)
+            cov = np.linalg.inv(h)
+            d = np.diag(cov)
+            perr[free] = np.where(d>0,np.sqrt(np.abs(d)),np.nan)
+        except np.linalg.LinAlgError:
+            pass
+
+    out = Table()
+    for i,n in enumerate(PARNAMES+(['dav'] if diffred else [])):
+        out[n] = [best[i]]
+        out[n+'err'] = [perr[i]]
+        out[n+'_fixed'] = [i in fixvals]
+    out['age'] = 10**out['logage']
+    out['ageerr'] = out['age']*np.log(10)*out['logageerr']
+    out['distance'] = 10**((out['distmod']+5)/5)/1e3
+    out['fcluster'] = fc
+    out['fbinary'] = like.fbinary if binaries else np.nan
+    out['nmember'] = fc*len(phot)
+    out['lnlike'] = lnlmax
+    out['nstars'] = len(phot)
+    out['nstart'] = nstartused
+    if mcmc:
+        out['median'] = [lp(_full(med,free,fixvals))]
+    like.result = out
+    like.cov = cov
+    like.free = free
+    return out,like
+
+
+def _best_cells(score,grids,n):
+    """ Best (A_V, distmod) for each of the n best (age, metal) cells."""
+    cell = score.reshape(score.shape[0],score.shape[1],-1)
+    cellbest = np.min(cell,axis=2)
+    out = []
+    for o in np.argsort(cellbest,axis=None)[:n]:
+        i,j = np.unravel_index(o,cellbest.shape)
+        if not np.isfinite(cellbest[i,j]):
+            continue
+        k,l = np.unravel_index(np.argmin(cell[i,j]),score.shape[2:])
+        out.append([grids[0][i],grids[1][j],grids[2][k],grids[3][l]])
+    return out
+
+
+def _bounds(free,grid,eps=1e-4):
+    lo = np.array([np.log10(grid.minage)+eps,grid.minmetal+eps,0.0,-np.inf,0.0])[free]
+    hi = np.array([np.log10(grid.maxage)-eps,grid.maxmetal-eps,np.inf,np.inf,3.0])[free]
+    return lo,hi
+
+
+def _nudge_inside(x,free,grid,eps=1e-4):
+    lo,hi = _bounds(free,grid,eps)
+    return np.clip(np.array(x,float),lo,hi)
+
+
+def run_mcmc(like,best,free,fixvals,nwalkers=32,nsteps=2000,burn=None,verbose=False):
+    """ Sample the posterior (flat priors inside the grid, A_V>=0)."""
+    import emcee
+    ndim = len(free)
+    nwalkers = max(nwalkers,2*ndim+2)
+    def lnprob(theta):
+        p = _full(theta,free,fixvals)
+        ll = like.lnlike(p if like.diffred else p[:4])
+        return ll if np.isfinite(ll) else -np.inf
+    scale = np.array([0.02,0.02,0.01,0.01,0.01])[free]
+    p0 = best[free]+scale*np.random.randn(nwalkers,ndim)
+    p0 = np.array([_nudge_inside(p,free,like.grid) for p in p0])
+    sampler = emcee.EnsembleSampler(nwalkers,ndim,lnprob)
+    sampler.run_mcmc(p0,nsteps,progress=verbose)
+    if burn is None:
+        burn = nsteps//2
+    samples = sampler.get_chain(discard=burn,flat=True)
+    lnp = sampler.get_log_prob(discard=burn,flat=True)
+    if verbose:
+        try:
+            print('autocorrelation times:',sampler.get_autocorr_time(discard=burn,quiet=True))
+        except Exception:
+            pass
+    return samples,lnp
+
+
+def simulate_cluster(grid,names,logage,metal,av,distmod,nstars=2000,nfield=0,
+                     maglim=None,errfun=None,binfrac=0.0,extdict=None,seed=None,dav=0.0):
+    """
+    Make a synthetic cluster catalog for tests.
+
+    Stars are drawn from the isochrone's IMF (via INT_IMF, phases 1-7),
+    shifted by distance and extinction, optionally combined with unresolved
+    binaries (equal-ish mass ratio drawn uniformly 0.1-1), perturbed by the
+    errors from errfun(mag) -> sigma, cut at maglim in the first band, and
+    mixed with nfield uniform field stars over the same box.  dav>0 gives
+    each star its own A_V drawn from N(av, dav) (clipped at 0).
+    """
+    rng = np.random.default_rng(seed)
+    iso = grid(10**logage,metal,names=names)
+    d = iso.data
+    mini = np.asarray(d['MINI'],float)
+    imf = np.maximum.accumulate(np.asarray(d['INT_IMF'],float))
+    mags = np.vstack([np.asarray(d[n],float) for n in names]).T
+    if extdict is None:
+        extdict = grid._extdict
+    R = lk.extcoef(extdict,names)
+    if maglim is None:
+        maglim = [np.inf]*len(names)
+    maglim = np.broadcast_to(np.asarray(maglim,float),(len(names),))
+    # Default errors: driven by the first-band magnitude (as for a catalog
+    # selected in one band), 0.02 mag at its faint limit.
+    if errfun is None:
+        ref = maglim[0] if np.isfinite(maglim[0]) else 20.0
+        errfun = lambda m1: np.minimum(0.003+0.02*10**(0.4*(m1-ref)),0.3)
+
+    def draw(n):
+        u = rng.uniform(imf[0],imf[-1],n)
+        m1 = np.interp(u,imf,mini)
+        ph = np.vstack([np.interp(m1,mini,mags[:,j]) for j in range(len(names))]).T
+        return m1,ph
+    out = []
+    ntot = 0
+    while ntot<nstars:
+        n = 4*nstars
+        m1,ph = draw(n)
+        if binfrac>0:
+            isb = rng.uniform(size=n)<binfrac
+            q = rng.uniform(0.1,1.0,n)
+            m2 = np.clip(q*m1,mini[0],None)
+            ph2 = np.vstack([np.interp(m2,mini,mags[:,j]) for j in range(len(names))]).T
+            comb = -2.5*np.log10(10**(-0.4*ph)+10**(-0.4*ph2))
+            ph = np.where(isb[:,None],comb,ph)
+        avs = np.clip(av+dav*rng.standard_normal(n),0,None) if dav>0 else np.full(n,av)
+        ph = ph+distmod+avs[:,None]*R
+        sig = np.repeat(errfun(ph[:,0])[:,None],len(names),axis=1)
+        obs = ph+sig*rng.standard_normal(ph.shape)
+        # stars far below the limit cannot scatter in (keeps the error model sane)
+        ok = np.all(obs<=maglim,axis=1) & np.all(ph<=maglim+1.0,axis=1)
+        out.append(np.hstack([obs[ok],sig[ok]]))
+        ntot += ok.sum()
+    arr = np.vstack(out)[:nstars]
+    member = np.ones(len(arr),bool)
+    if nfield>0:
+        lo = arr[:,:len(names)].min(axis=0)
+        hi = arr[:,:len(names)].max(axis=0)
+        # uniform in (first band, colors)
+        m0 = rng.uniform(lo[0],hi[0],nfield)
+        cols = [m0]
+        for j in range(1,len(names)):
+            c = arr[:,0]-arr[:,j]
+            cols.append(m0-rng.uniform(c.min()-0.3,c.max()+0.3,nfield))
+        fph = np.vstack(cols).T
+        fsig = np.repeat(errfun(fph[:,0])[:,None],len(names),axis=1)
+        arr = np.vstack([arr,np.hstack([fph,fsig])])
+        member = np.concatenate([member,np.zeros(nfield,bool)])
+    tab = Table()
+    for j,n in enumerate(names):
+        tab[n] = arr[:,j]
+        tab[n+'_ERR'] = arr[:,len(names)+j]
+    tab['MEMBER'] = member
+    return tab
