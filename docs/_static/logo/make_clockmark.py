@@ -44,7 +44,7 @@ for i in range(12):
 px,py = P(sx,sy)
 ax.scatter(px,py,s=16*ss,color=PALE,alpha=0.8,lw=0,zorder=3)
 qx,qy = P(xi,yi)
-ax.plot(qx,qy,color=GOLD,lw=5.5,solid_capstyle='round',solid_joinstyle='round',zorder=4)
+ax.plot(qx,qy,color=GOLD,lw=3.0,solid_capstyle='round',solid_joinstyle='round',zorder=4)
 t.set_x(cx+R+0.10)
 if tag:
     ax.text(cx+R+0.15,0.2,tag,fontsize=17,family='serif',color='#5a6b86',va='center')
