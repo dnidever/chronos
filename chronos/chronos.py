@@ -206,8 +206,8 @@ def gridsearch(cat,catnames,grid,isonames,caterrnames=None,
     bestchisq : float
        Chi-square value for best-fit.
 
-    Example
-    -------
+    Examples
+    --------
 
     .. code-block:: python
 
@@ -910,8 +910,8 @@ def fit_mcmc(cat,catnames,grid,isonames,caterrnames=None,initpar=None,
     mciso : float
        Best-fitting isochrone.
 
-    Example
-    -------
+    Examples
+    --------
 
     .. code-block:: python
 
@@ -1064,8 +1064,8 @@ def cmdfigure(figfile,cat,catnames,iso,isonames,out,annotlabels=None,figsize=10,
     -------
     Figure is saved to figfile.
 
-    Example
-    -------
+    Examples
+    --------
     .. code-block:: python
            
          cmdfigure(figfile,cat,catnames,grid,isonames,out,verbose=True,annotlabels=annotlabels)
@@ -1185,8 +1185,8 @@ def fit(cat,catnames=None,isonames=None,grid=None,caterrnames=None,
     bestiso : Isochrone object
        Best-fitting isochrone.
 
-    Example
-    -------
+    Examples
+    --------
 
     .. code-block:: python
 

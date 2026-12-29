@@ -16,6 +16,15 @@ rng = np.random.default_rng(20261228)
 BANDSETS = ['cmd2','gaia3','all5']
 rows = []
 def draw():
+    """
+    Draw random cluster parameters.
+
+    Returns
+    -------
+    pars : tuple of float
+       (log age, [M/H], A_V, distance modulus), uniform in
+       [9.6, 10.15], [-2.1, 0.2], [0, 1] and [11, 14.5].
+    """
     return (rng.uniform(9.6,10.15),rng.uniform(-2.1,0.2),rng.uniform(0.0,1.0),rng.uniform(11.0,14.5))
 ndraw = 100
 draws = [draw() for i in range(ndraw)]

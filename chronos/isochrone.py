@@ -970,18 +970,64 @@ class IsoGrid:
             
     @property
     def fast(self):
-        """ FastInterp object (built on first use, ~1 s)."""
+        """
+        Precomputed interpolator for this grid.
+
+        Built on first use (about 1 s for the PARSEC grid) and then reused.
+
+        Returns
+        -------
+        fast : FastInterp
+           Interpolator for labels 1-7.
+        """
         if getattr(self,'_fast',None) is None:
             self._fast = FastInterp(self,minlabel=1,maxlabel=7)
         return self._fast
 
     def __call__(self,age,metal,ext=None,distmod=None,names=None,system=None,
                  closest=False,minlabel=1,maxlabel=7,fast=True,verbose=False):
-        """ Return the isochrone for this age and metallicity.
+        """
+        Return the isochrone for an age and metallicity.
 
         Only evolutionary phases minlabel<=LABEL<=maxlabel are returned, for grid
         nodes as well as interpolated isochrones, so the model does not change
         discontinuously when a parameter lands exactly on a grid value.
+
+        Parameters
+        ----------
+        age : float
+           Age in years.
+        metal : float
+           Metallicity [M/H] (dex).
+        ext : float, optional
+           Extinction A_V (mag) to apply.  Default none.
+        distmod : float, optional
+           Distance modulus (mag) to apply.  Default none (absolute magnitudes).
+        names : list of str, optional
+           Photometric columns to return.  Default: all bands, or those of
+           the given system.
+        system : str, optional
+           Photometric system name (e.g., 'GAIAEDR3') to select bands.
+        closest : bool, optional
+           Return the nearest grid isochrone instead of interpolating.
+           Default False.
+        minlabel, maxlabel : int, optional
+           Evolutionary labels to keep.  Default 1-7.
+        fast : bool, optional
+           Use the precomputed FastInterp (default True; about 0.4 ms instead
+           of 0.1 s per call).  False uses the original interpolation.
+        verbose : bool, optional
+           Print diagnostics.  Default False.
+
+        Returns
+        -------
+        iso : Isochrone
+           The isochrone, reddened and shifted if ext and distmod are given.
+
+        Raises
+        ------
+        ValueError
+           If age or metal is outside the grid, or no bands match system.
         """
 
         # Check that the requested values are inside our grid
@@ -1228,6 +1274,34 @@ class FastInterp:
 
     The result differs from isointerp() only by linear (instead of quadratic)
     resampling within each label, well below photometric errors.
+
+    Parameters
+    ----------
+    grid : IsoGrid
+       The isochrone grid to precompute.
+    minlabel, maxlabel : int, optional
+       Evolutionary labels to keep.  Default 1-7 (MS through early AGB).
+    oversample : int, optional
+       Number of resampled points per label, as a multiple of the largest
+       number of original points in that label.  Default 2.
+
+    Attributes
+    ----------
+    logages, metals : numpy.ndarray
+       Grid nodes in log10(age/yr) and [M/H].
+    columns : list of str
+       Columns stored: COLUMNS plus the grid's photometric bands.
+    labels : list of int
+       Labels present in the grid.
+    cube : numpy.ndarray of float32, shape (nage, nmetal, npoints, ncolumns)
+       Resampled values of every column at every node (~100 MB for PARSEC).
+    has : numpy.ndarray of bool, shape (nage, nmetal, nlabels)
+       Whether each node has each label.
+
+    Examples
+    --------
+    >>> fi = FastInterp(grid)
+    >>> cols, lab = fi(10.05, -1.2, names=['GAIAEDR3_GMAG', 'GAIAEDR3_GRPMAG'])
     """
 
     COLUMNS = ['MINI','INT_IMF','MASS','LOGTE','LOGL','LOGG']
@@ -1299,7 +1373,27 @@ class FastInterp:
         self.pointlabel = np.concatenate([np.full(len(self.xgrid[l]),l) for l in self.labels])
 
     def weights(self,logage,metal):
-        """ Bilinear weights: list of (i, j, w) with w>0."""
+        """
+        Bilinear interpolation weights in (log age, metal).
+
+        Parameters
+        ----------
+        logage : float
+           log10 of the age in years.
+        metal : float
+           Metallicity [M/H] (dex).
+
+        Returns
+        -------
+        wts : list of tuple
+           (i, j, w): age index, metallicity index and weight, for the up to
+           four surrounding nodes with w > 1e-12.  The weights sum to one.
+
+        Raises
+        ------
+        ValueError
+           If (logage, metal) is outside the grid.
+        """
         la,mt = self.logages,self.metals
         if not (la[0]<=logage<=la[-1]) or not (mt[0]<=metal<=mt[-1]):
             raise ValueError('logage=%.3f metal=%.3f is outside the grid' % (logage,metal))
@@ -1317,9 +1411,32 @@ class FastInterp:
 
     def __call__(self,logage,metal,names=None,minlabel=None,maxlabel=None):
         """
-        Interpolated isochrone as (columns dict of arrays, LABEL array).
-        Only labels present in every contributing node (and inside
-        minlabel..maxlabel) are returned.
+        Interpolated isochrone as plain arrays.
+
+        Parameters
+        ----------
+        logage : float
+           log10 of the age in years.
+        metal : float
+           Metallicity [M/H] (dex).
+        names : list of str, optional
+           Photometric columns to return.  Default: all bands.
+        minlabel, maxlabel : int, optional
+           Restrict the labels returned.
+
+        Returns
+        -------
+        cols : dict of numpy.ndarray
+           COLUMNS (MINI, INT_IMF, MASS, LOGTE, LOGL, LOGG) and the requested
+           bands (absolute magnitudes).
+        label : numpy.ndarray of int
+           Evolutionary label of each point.  Only labels present in every
+           contributing node (and inside minlabel-maxlabel) are returned.
+
+        Raises
+        ------
+        ValueError
+           If (logage, metal) is outside the grid.
         """
         wts = self.weights(logage,metal)
         keep = np.ones(len(self.labels),bool)
@@ -1340,7 +1457,26 @@ class FastInterp:
         return out,self.pointlabel[rows]
 
     def table(self,logage,metal,names=None,minlabel=None,maxlabel=None):
-        """ Interpolated isochrone as an astropy Table (IsoGrid column layout)."""
+        """
+        Interpolated isochrone as an astropy Table in the IsoGrid layout.
+
+        Parameters
+        ----------
+        logage : float
+           log10 of the age in years.
+        metal : float
+           Metallicity [M/H] (dex).
+        names : list of str, optional
+           Photometric columns to include.  Default: all bands.
+        minlabel, maxlabel : int, optional
+           Restrict the labels returned.
+
+        Returns
+        -------
+        tab : astropy.table.Table
+           Columns AGE (years), METAL, MINI, INT_IMF, MASS, LOGTE, LOGL,
+           LOGG, LABEL and the bands.
+        """
         cols,lab = self(logage,metal,names=names,minlabel=minlabel,maxlabel=maxlabel)
         tab = Table()
         tab['AGE'] = np.full(len(lab),10**logage)

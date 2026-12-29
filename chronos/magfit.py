@@ -3,8 +3,12 @@
 """MAGFIT.PY - Fit isochrones to multi-band photometry in magnitude space
 
 Uses the likelihood in likelihood.py.  The parameters are
-[log10(age/yr), [M/H], A_V, distance modulus]; the cluster fraction is
-profiled (set to its best value at each step).
+[log10(age/yr), [M/H], A_V, distance modulus] and, optionally, the
+differential-reddening spread sigma(A_V).  The cluster fraction (and the
+binary fraction, with the binary model) is profiled: set to its best value
+at each step.
+
+The main function is fit(); simulate_cluster() makes test catalogs.
 """
 
 import numpy as np
@@ -17,10 +21,30 @@ PARNAMES = ['logage','metal','ext','distmod']
 
 def parse_fixed(fixed):
     """
-    Turn a dictionary of fixed values into {index: value} in the
-    [logage, metal, ext, distmod] parameter space.
-    Accepted keys: age (years), logage, metal/feh/fe_h/mh, ext/extinction/av,
-    distance/dist (kpc), distmod.
+    Turn a dictionary of fixed values into {index: value} in the internal
+    parameter vector [logage, metal, ext, distmod, dav].
+
+    Parameters
+    ----------
+    fixed : dict or None
+       Fixed values.  Keys (case-insensitive): age (years), logage,
+       metal/feh/fe_h/mh (dex), ext/extinction/av (mag), distance/dist (kpc),
+       distmod (mag), dav/sigav/diffred (mag).
+
+    Returns
+    -------
+    fixvals : dict
+       {parameter index: value}; empty if fixed is None.
+
+    Raises
+    ------
+    ValueError
+       If a key is not recognized.
+
+    Examples
+    --------
+    >>> parse_fixed({'distance': 10.0, 'av': 0.1})
+    {3: 15.0, 2: 0.1}
     """
     out = {}
     if fixed is None:
@@ -47,7 +71,23 @@ def parse_fixed(fixed):
 
 
 def _full(theta,free,fixvals):
-    # internal parameter vector: [logage, metal, ext, distmod, dav]
+    """
+    Build the full internal parameter vector from the free parameters.
+
+    Parameters
+    ----------
+    theta : array-like
+       Values of the free parameters, in the order of free.
+    free : numpy.ndarray of int
+       Indices of the free parameters in [logage, metal, ext, distmod, dav].
+    fixvals : dict
+       {index: value} for the fixed parameters.
+
+    Returns
+    -------
+    p : numpy.ndarray, shape (5,)
+       [logage, metal, ext, distmod, dav].
+    """
     p = np.zeros(5)
     p[free] = theta
     for i,v in fixvals.items():
@@ -56,7 +96,27 @@ def _full(theta,free,fixvals):
 
 
 def numerical_hessian(f,x,steps):
-    """ Central-difference Hessian of f at x."""
+    """
+    Central-difference Hessian of a scalar function.
+
+    Parameters
+    ----------
+    f : callable
+       Function of a 1D array returning a float.
+    x : array-like, shape (n,)
+       Point at which to evaluate the Hessian.
+    steps : array-like, shape (n,)
+       Finite-difference step in each parameter.
+
+    Returns
+    -------
+    h : numpy.ndarray, shape (n, n)
+       Symmetric matrix of second derivatives.
+
+    Notes
+    -----
+    Costs 1 + 2n + 2n(n-1) function evaluations.
+    """
     x = np.asarray(x,float)
     n = len(x)
     h = np.zeros((n,n))
@@ -106,7 +166,7 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
        Coarse-scan grids.  Defaults: grid ages with 8<=logage<=max, all grid
        metallicities, A_V in [0,0.1,0.25,0.5,1,2], distmod 5-22 in 0.5 steps.
     dmag, knn : optional
-       Isochrone sampling step and number of neighbours (see MagLikelihood).
+       Isochrone sampling step and number of neighbors (see MagLikelihood).
     binaries : bool, optional
        Model unresolved binaries (see MagLikelihood).  Default False.
     diffred : bool, optional
@@ -159,7 +219,7 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
         for i,v in fixvals.items():
             if i<4:          # the scans cover the four main parameters
                 grids[i] = np.array([v])
-        # Two coarse scans (fast nearest-neighbour score, and the likelihood on
+        # Two coarse scans (fast nearest-neighbor score, and the likelihood on
         # a subsample with inflated errors); the best (A_V, distmod) of the
         # best (age, metal) cells of each are refined.  One start is not
         # enough: the age-extinction-distance degeneracy and field stars
@@ -183,11 +243,13 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
         starts = [start]
 
     def nll(theta):
+        """Negative log likelihood of the free parameters (1e30 if invalid)."""
         ll = like.lnlike(lp(_full(theta,free,fixvals)))
         return -ll if np.isfinite(ll) else 1e30
 
     def simplex_for(x0,scale):
-        # step inward at the grid edges so no vertex is clipped onto another
+        """Initial Nelder-Mead simplex around x0 with steps scale.  Steps go
+        inward at the grid edges so no vertex is clipped onto another."""
         lo,hi = _bounds(free,grid)
         verts = [x0]
         for i in range(len(x0)):
@@ -197,6 +259,7 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
         return np.array([_nudge_inside(v,free,grid) for v in verts])
 
     def nelder_mead(x0,scale,xatol,fatol):
+        """Run Nelder-Mead on nll from x0 (moved inside the bounds)."""
         x0 = _nudge_inside(np.asarray(x0,float),free,grid)
         return scipy.optimize.minimize(nll,x0,method='Nelder-Mead',
                                        options={'initial_simplex':simplex_for(x0,scale),'xatol':xatol,
@@ -265,7 +328,24 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
 
 
 def _best_cells(score,grids,n):
-    """ Best (A_V, distmod) for each of the n best (age, metal) cells."""
+    """
+    Starting points from a coarse-scan score cube.
+
+    Parameters
+    ----------
+    score : numpy.ndarray, shape (nage, nmetal, nav, nmu)
+       Score in each cell (lower is better).
+    grids : list of 4 arrays
+       Grid values of log age, [M/H], A_V and distance modulus.
+    n : int
+       Number of (age, metal) cells to take.
+
+    Returns
+    -------
+    starts : list of lists
+       [logage, metal, A_V, distmod] with the best (A_V, distmod) for each of
+       the n best (age, metal) cells; cells with no finite score are skipped.
+    """
     cell = score.reshape(score.shape[0],score.shape[1],-1)
     cellbest = np.min(cell,axis=2)
     out = []
@@ -279,22 +359,91 @@ def _best_cells(score,grids,n):
 
 
 def _bounds(free,grid,eps=1e-4):
+    """
+    Lower and upper bounds of the free parameters.
+
+    Parameters
+    ----------
+    free : numpy.ndarray of int
+       Indices of the free parameters in [logage, metal, ext, distmod, dav].
+    grid : IsoGrid
+       Isochrone grid (sets the age and metallicity range).
+    eps : float, optional
+       Margin inside the grid edges.  Default 1e-4.
+
+    Returns
+    -------
+    lo, hi : numpy.ndarray
+       Bounds of the free parameters (A_V >= 0, 0 <= dav <= 3, distance
+       modulus unbounded).
+    """
     lo = np.array([np.log10(grid.minage)+eps,grid.minmetal+eps,0.0,-np.inf,0.0])[free]
     hi = np.array([np.log10(grid.maxage)-eps,grid.maxmetal-eps,np.inf,np.inf,3.0])[free]
     return lo,hi
 
 
 def _nudge_inside(x,free,grid,eps=1e-4):
+    """
+    Clip free parameters into their bounds.
+
+    Parameters
+    ----------
+    x : array-like
+       Values of the free parameters.
+    free : numpy.ndarray of int
+       Indices of the free parameters.
+    grid : IsoGrid
+       Isochrone grid.
+    eps : float, optional
+       Margin inside the grid edges.  Default 1e-4.
+
+    Returns
+    -------
+    x : numpy.ndarray
+       The clipped values.
+    """
     lo,hi = _bounds(free,grid,eps)
     return np.clip(np.array(x,float),lo,hi)
 
 
 def run_mcmc(like,best,free,fixvals,nwalkers=32,nsteps=2000,burn=None,verbose=False):
-    """ Sample the posterior (flat priors inside the grid, A_V>=0)."""
+    """
+    Sample the posterior with emcee.
+
+    Priors are flat inside the grid, with A_V >= 0.
+
+    Parameters
+    ----------
+    like : MagLikelihood
+       The likelihood.
+    best : numpy.ndarray, shape (5,)
+       Starting point (full internal vector); walkers start in a small ball
+       around it.
+    free : numpy.ndarray of int
+       Indices of the free parameters.
+    fixvals : dict
+       {index: value} for the fixed parameters.
+    nwalkers : int, optional
+       Number of walkers (at least 2*ndim+2).  Default 32.
+    nsteps : int, optional
+       Steps per walker.  Default 2000.
+    burn : int, optional
+       Steps discarded as burn-in.  Default nsteps//2.
+    verbose : bool, optional
+       Show a progress bar and the autocorrelation times.  Default False.
+
+    Returns
+    -------
+    samples : numpy.ndarray, shape (nsamples, nfree)
+       Flattened chain after burn-in.
+    lnp : numpy.ndarray, shape (nsamples,)
+       Log probability of each sample.
+    """
     import emcee
     ndim = len(free)
     nwalkers = max(nwalkers,2*ndim+2)
     def lnprob(theta):
+        """Log posterior of the free parameters (flat priors)."""
         p = _full(theta,free,fixvals)
         ll = like.lnlike(p if like.diffred else p[:4])
         return ll if np.isfinite(ll) else -np.inf
@@ -326,6 +475,46 @@ def simulate_cluster(grid,names,logage,metal,av,distmod,nstars=2000,nfield=0,
     errors from errfun(mag) -> sigma, cut at maglim in the first band, and
     mixed with nfield uniform field stars over the same box.  dav>0 gives
     each star its own A_V drawn from N(av, dav) (clipped at 0).
+
+    Parameters
+    ----------
+    grid : IsoGrid
+       Isochrone grid.
+    names : list of str
+       Isochrone photometric columns to simulate.
+    logage : float
+       log10 of the age in years.
+    metal : float
+       Metallicity [M/H] (dex).
+    av : float
+       Extinction A_V (mag).
+    distmod : float
+       Distance modulus (mag).
+    nstars : int, optional
+       Number of members in the catalog (after the magnitude cut).
+       Default 2000.
+    nfield : int, optional
+       Number of field stars.  Default 0.
+    maglim : float or list, optional
+       Faint limit per band (observed magnitude).  Default: none.
+    errfun : callable, optional
+       errfun(m1) -> sigma (mag) as a function of the first-band magnitude,
+       used for every band.  Default 0.003 + 0.02*10**(0.4*(m1-maglim[0])),
+       capped at 0.3.
+    binfrac : float, optional
+       Fraction of unresolved binaries.  Default 0.
+    extdict : dict, optional
+       Extinction coefficients A_band/A_V.  Default: the grid's.
+    seed : int, optional
+       Random seed.
+    dav : float, optional
+       Gaussian spread of A_V among members (mag).  Default 0.
+
+    Returns
+    -------
+    cat : astropy.table.Table
+       One column per band, a NAME_ERR column per band, and MEMBER (bool).
+       Members come first, then field stars.
     """
     rng = np.random.default_rng(seed)
     iso = grid(10**logage,metal,names=names)
@@ -346,6 +535,7 @@ def simulate_cluster(grid,names,logage,metal,av,distmod,nstars=2000,nfield=0,
         errfun = lambda m1: np.minimum(0.003+0.02*10**(0.4*(m1-ref)),0.3)
 
     def draw(n):
+        """Draw n single stars from the IMF: initial masses and magnitudes."""
         u = rng.uniform(imf[0],imf[-1],n)
         m1 = np.interp(u,imf,mini)
         ph = np.vstack([np.interp(m1,mini,mags[:,j]) for j in range(len(names))]).T

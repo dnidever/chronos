@@ -15,13 +15,38 @@ x = (c-c.min())/(c.max()-c.min()); y = (m.max()-m)/(m.max()-m.min())
 x = -0.42+0.95*x; y = -0.62+1.24*y
 rng = np.random.default_rng(3)
 def stars(n):
-    # stars along the curve, more on the lower main sequence (as the IMF does)
+    """
+    Random stars scattered along the isochrone, more on the lower main
+    sequence (as the IMF puts them).
+
+    Parameters
+    ----------
+    n : int
+       Number of stars.
+
+    Returns
+    -------
+    sx, sy : numpy.ndarray
+       Positions in clock units.
+    size : numpy.ndarray
+       Marker sizes (points^2).
+    """
     s = np.concatenate([[0],np.cumsum(np.hypot(np.diff(x),np.diff(y)))])
     w = np.exp(-3.5*y)+0.15; w /= w.sum()
     k = rng.choice(len(x),n,p=w)
     jit = 0.05
     return x[k]+jit*rng.standard_normal(n), y[k]+jit*rng.standard_normal(n), rng.uniform(4,22,n)
 def face(ax,wordmark):
+    """
+    Draw the clock face with the isochrone and stars.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+       Axes to draw on (unit-circle coordinates).
+    wordmark : bool
+       Unused; kept for the call signature.
+    """
     ax.add_patch(Circle((0,0),1.0,color=NAVY,zorder=0))
     ax.add_patch(Circle((0,0),0.92,fill=False,ec=GOLD,lw=2.2,zorder=1))
     for k in range(12):   # hour ticks
@@ -31,7 +56,7 @@ def face(ax,wordmark):
     sx,sy,ss = stars(170)
     ax.scatter(sx,sy,s=ss,color=PALE,alpha=0.75,lw=0,zorder=3)
     ax.plot(x,y,color=GOLD,lw=3.2,solid_capstyle='round',zorder=4)
-    ax.scatter([0],[0],s=60,color=GOLD,zorder=5)   # clock centre
+    ax.scatter([0],[0],s=60,color=GOLD,zorder=5)   # clock center
     ax.set_xlim(-1.05,1.05); ax.set_ylim(-1.05,1.05); ax.set_aspect('equal'); ax.axis('off')
 # square icon
 fig = plt.figure(figsize=(4,4)); ax = fig.add_axes([0,0,1,1]); face(ax,False)

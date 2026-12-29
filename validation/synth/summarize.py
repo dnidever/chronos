@@ -5,6 +5,20 @@ import numpy as np
 from astropy.table import Table,vstack
 outdir = sys.argv[1] if len(sys.argv)>1 else 'out'
 def _read(f):
+    """
+    Read one case result with string columns at a common width, so the
+    tables can be stacked.
+
+    Parameters
+    ----------
+    f : str
+       FITS file name.
+
+    Returns
+    -------
+    tab : astropy.table.Table
+       The one-row result table.
+    """
     t = Table.read(f)
     for c in ['kind','bandset','status']:   # unify string widths before stacking
         t[c] = np.asarray(t[c]).astype(str).astype('U80')
@@ -14,7 +28,22 @@ t = vstack(tabs)
 ok = np.char.startswith(np.asarray(t['status'],str),'ok')
 print('%d cases, %d ok, median time %.0f s, total %.1f core-h' % (len(t),ok.sum(),np.median(t['time']),np.sum(t['time'])/3600))
 t = t[ok]
-def mad(x): return 1.4826*np.median(np.abs(x-np.median(x)))
+def mad(x):
+    """
+    Robust standard deviation: 1.4826 times the median absolute deviation.
+
+    Parameters
+    ----------
+    x : array-like
+       Values; non-finite values are ignored.
+
+    Returns
+    -------
+    sigma : float
+       Robust scatter (NaN if there are no finite values).
+    """
+    x = np.asarray(x,float); x = x[np.isfinite(x)]
+    return 1.4826*np.median(np.abs(x-np.median(x))) if len(x) else np.nan
 pars = ['logage','metal','ext','distmod']
 print('%-9s %-6s %4s | ' % ('kind','bands','N') + ' | '.join('%-24s' % (p+' bias/scat/pull') for p in pars) + ' | fc-fctrue')
 for kind in np.unique(t['kind']):

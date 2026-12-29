@@ -50,7 +50,7 @@ Optimization and uncertainties
 ==============================
 
 Two coarse scans over age, metallicity, :math:`A_V` and distance pick the
-starting points: a fast nearest-neighbour score, and the likelihood itself
+starting points: a fast nearest-neighbor score, and the likelihood itself
 on a subsample of 1000 stars with errors inflated by 0.05 mag (which finds
 the right basin when the first score does not).  The best cells of both are
 refined with Nelder--Mead (``nstart`` of them, 6 by default), and the best

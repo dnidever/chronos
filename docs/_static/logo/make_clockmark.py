@@ -34,7 +34,21 @@ bb = t.get_window_extent().transformed(ax.transData.inverted())
 cap = bb.y1-base
 R = 0.56*cap                       # clock slightly taller than the cap height, like a round letter
 cx,cy = 0.15+R,base+cap/2
-def P(x,y): return cx+R*x, cy+R*y
+def P(x,y):
+    """
+    Convert clock coordinates (unit circle) to plot coordinates.
+
+    Parameters
+    ----------
+    x, y : float or numpy.ndarray
+       Position in units of the clock radius, relative to its center.
+
+    Returns
+    -------
+    px, py : float or numpy.ndarray
+       Position in plot coordinates.
+    """
+    return cx+R*x, cy+R*y
 ax.add_patch(Circle((cx,cy),R,color=NAVY,zorder=0))
 ax.add_patch(Circle((cx,cy),0.92*R,fill=False,ec=GOLD,lw=2.0,zorder=1))
 for i in range(12):

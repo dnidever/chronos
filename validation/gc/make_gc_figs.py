@@ -37,8 +37,28 @@ harris = Table.read(os.path.join(os.path.dirname(os.path.abspath(__file__)),'har
 hid = np.char.upper(np.char.replace(np.char.strip(np.asarray(harris['ID']).astype(str)),' ','')).astype(str)
 from matplotlib.colors import LogNorm
 def hess_hybrid(ax,x,y,xb,yb,thresh=4,ms=1.2):
-    """Hess diagram (log stretch, one raster image) where a bin holds at
-    least `thresh` stars; stars in sparser bins are drawn as small dots."""
+    """
+    Hybrid Hess diagram: a raster image where bins are dense, dots elsewhere.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+       Axes to draw on.
+    x, y : numpy.ndarray
+       Coordinates of the stars (e.g., color and magnitude).
+    xb, yb : numpy.ndarray
+       Bin edges in x and y.
+    thresh : int, optional
+       Bins with at least this many stars are drawn in the image (log
+       stretch); stars in sparser bins are drawn as dots.  Default 4.
+    ms : float, optional
+       Dot size.  Default 1.2.
+
+    Returns
+    -------
+    H : numpy.ndarray, shape (len(xb)-1, len(yb)-1)
+       Star counts per bin.
+    """
     H,_,_ = np.histogram2d(x,y,bins=[xb,yb])
     img = np.where(H>=thresh,H,np.nan)
     cmap = plt.get_cmap('gray_r').copy(); cmap.set_bad('white',0)
@@ -123,6 +143,24 @@ from matplotlib.transforms import Affine2D
 from mpl_toolkits.axisartist import floating_axes
 from mpl_toolkits.axisartist.grid_finder import MaxNLocator
 def negfmt(direction,factor,values):
+    """
+    Tick-label formatter for the rotated axes, which are plotted in negated
+    magnitudes (so brighter is up); it shows the magnitudes themselves.
+
+    Parameters
+    ----------
+    direction : str
+       Axis direction (required by axisartist, unused).
+    factor : float
+       Scale factor (required by axisartist, unused).
+    values : list of float
+       Tick positions in negated magnitudes.
+
+    Returns
+    -------
+    labels : list of str
+       Tick labels.
+    """
     return ['%g' % (-v) for v in values]
 ext = (-19.2,-12.4,-19.6,-13.4)
 tr = Affine2D().rotate_deg(45)
@@ -162,6 +200,22 @@ k = rng.choice(len(pw),400000,p=pw)
 mm = dphot[k].copy()
 order = np.argsort(G); gs = G[order]
 def errof(e,g):
+    """
+    Uncertainty as a function of G magnitude, from the data.
+
+    Parameters
+    ----------
+    e : numpy.ndarray
+       Uncertainties (mag) of the data stars in one band.
+    g : numpy.ndarray
+       G magnitudes at which to evaluate.
+
+    Returns
+    -------
+    sigma : numpy.ndarray
+       Median uncertainty in 0.25-mag bins of G, interpolated to g, with a
+       0.01 mag floor added in quadrature.
+    """
     eb = np.array([np.median(e[order][(gs>=a)&(gs<a+0.25)]) if np.sum((gs>=a)&(gs<a+0.25))>5 else np.nan for a in np.arange(13.5,19.5,0.25)])
     cen = np.arange(13.5,19.5,0.25)+0.125; good = np.isfinite(eb)
     return np.sqrt(np.interp(g,cen[good],eb[good])**2+0.01**2)

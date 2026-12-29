@@ -7,6 +7,19 @@ import numpy as np
 from astropy.table import Table,vstack
 
 def mad(x):
+    """
+    Robust standard deviation: 1.4826 times the median absolute deviation.
+
+    Parameters
+    ----------
+    x : array-like
+       Values; non-finite values are ignored.
+
+    Returns
+    -------
+    sigma : float
+       Robust scatter (NaN if there are no finite values).
+    """
     x = np.asarray(x,float); x = x[np.isfinite(x)]
     return 1.4826*np.median(np.abs(x-np.median(x))) if len(x) else np.nan
 

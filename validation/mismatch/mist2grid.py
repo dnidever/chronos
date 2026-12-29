@@ -27,6 +27,21 @@ o = np.argsort(pi['MINI'])
 pm,pimf = np.asarray(pi['MINI'])[o],np.maximum.accumulate(np.asarray(pi['INT_IMF'])[o])
 # extrapolate with the high-mass slope if needed
 def intimf(m):
+    """
+    Integrated IMF at initial mass m, from the PARSEC grid's INT_IMF(MINI).
+
+    Parameters
+    ----------
+    m : numpy.ndarray
+       Initial masses (solar masses).
+
+    Returns
+    -------
+    intimf : numpy.ndarray
+       Integrated IMF (number per unit initial cluster mass), interpolated
+       in the PARSEC relation and extrapolated linearly (slope of its last
+       five points) above its last mass.
+    """
     out = np.interp(m,pm,pimf)
     hi = m>pm[-1]
     if np.any(hi):

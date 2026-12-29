@@ -10,9 +10,36 @@ for l in open(os.path.join(here,'bv21_distances.txt')):
     if l.startswith('#'): continue
     p = l.split(); bv[p[0]] = (float(p[3]),float(p[4]))
 def norm(n):
+    """
+    Normalize a cluster name for matching (upper case, no spaces, no
+    leading zeros after NGC).
+
+    Parameters
+    ----------
+    n : str
+       Cluster name, e.g. 'NGC 0104'.
+
+    Returns
+    -------
+    name : str
+       Normalized name, e.g. 'NGC104'.
+    """
     n = n.upper().replace(' ','')
     return re.sub(r'^NGC0*','NGC',n)
 def mad(x):
+    """
+    Robust standard deviation: 1.4826 times the median absolute deviation.
+
+    Parameters
+    ----------
+    x : array-like
+       Values; non-finite values are ignored.
+
+    Returns
+    -------
+    sigma : float
+       Robust scatter (NaN if there are no finite values).
+    """
     x = np.asarray(x,float); x = x[np.isfinite(x)]
     return 1.4826*np.median(np.abs(x-np.median(x))) if len(x) else np.nan
 for d in sys.argv[1:]:

@@ -5,6 +5,19 @@ import sys,glob
 import numpy as np
 from astropy.table import Table,vstack
 def load(d):
+    """
+    Read all case results in a directory into one table.
+
+    Parameters
+    ----------
+    d : str
+       Directory of case*.fits files.
+
+    Returns
+    -------
+    tab : astropy.table.Table
+       One row per case with the fitted and true parameters.
+    """
     tabs = []
     for f in sorted(glob.glob(d+'/case*.fits')):
         u = Table.read(f)
@@ -14,6 +27,19 @@ def load(d):
                        'true_logage','true_metal','true_ext','true_distmod']] if 'logage' in u.colnames else u[['id','kind','bandset','status']])
     return vstack(tabs)
 def mad(x):
+    """
+    Robust standard deviation: 1.4826 times the median absolute deviation.
+
+    Parameters
+    ----------
+    x : array-like
+       Values; non-finite values are ignored.
+
+    Returns
+    -------
+    sigma : float
+       Robust scatter (NaN if there are no finite values).
+    """
     x = np.asarray(x,float); x = x[np.isfinite(x)]
     return 1.4826*np.median(np.abs(x-np.median(x))) if len(x) else np.nan
 old,new = load(sys.argv[1]),load(sys.argv[2])

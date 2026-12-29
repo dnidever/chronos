@@ -15,6 +15,19 @@ import matplotlib.pyplot as plt
 d1,d2,figdir = sys.argv[1:4]
 os.makedirs(figdir,exist_ok=True)
 def load(d):
+    """
+    Read all successful case results in a directory into one table.
+
+    Parameters
+    ----------
+    d : str
+       Directory of case*.fits files.
+
+    Returns
+    -------
+    tab : astropy.table.Table or None
+       Rows whose status starts with 'ok'; None if there are no files.
+    """
     fs = sorted(glob.glob(d+'/case*.fits'))
     if not fs:
         return None
@@ -28,6 +41,19 @@ def load(d):
     return t[np.char.startswith(np.asarray(t['status'],str),'ok')]
 t1 = load(d1); t2 = load(d2)
 def mad(x):
+    """
+    Robust standard deviation: 1.4826 times the median absolute deviation.
+
+    Parameters
+    ----------
+    x : array-like
+       Values; non-finite values are ignored.
+
+    Returns
+    -------
+    sigma : float
+       Robust scatter (NaN if there are no finite values).
+    """
     x = np.asarray(x); x = x[np.isfinite(x)]
     return 1.4826*np.median(np.abs(x-np.median(x))) if len(x) else np.nan
 

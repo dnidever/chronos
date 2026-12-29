@@ -47,10 +47,18 @@ def photprep(cat,names,errnames=None,sigsys=0.01,minerr=0.005):
 
     Returns
     -------
-    phot : array (N,B)
-    err : array (N,B)
-    good : boolean array (len(cat),)
+    phot : numpy.ndarray, shape (N, B)
+       Observed magnitudes of the N kept stars in the B bands.
+    err : numpy.ndarray, shape (N, B)
+       Total uncertainties (mag): the catalog values and sigsys added in
+       quadrature, at least minerr.
+    good : numpy.ndarray of bool, shape (len(cat),)
        Rows that were kept (finite photometry and uncertainties).
+
+    Raises
+    ------
+    ValueError
+       If errnames does not have one entry per band.
     """
     phot = np.vstack([np.asarray(cat[n],float) for n in names]).T
     if errnames is not None:
@@ -78,17 +86,31 @@ def dense_isochrone(iso,names,dmag=0.02,return_mini=False):
     dmag : float, optional
        Maximum step between samples, in magnitudes (Euclidean over bands).
        Default 0.02.
+    return_mini : bool, optional
+       Also return the initial mass of each sample.  Default False.
 
     Returns
     -------
-    phot : array (K,B)
+    phot : numpy.ndarray, shape (K, B)
        Absolute magnitudes of the samples.
-    weight : array (K,)
-       Number of stars represented by each sample (per unit initial mass).
-    label : array (K,)
-       Evolutionary label of each sample.
-    mini : array (K,)
-       Initial mass of each sample (only if return_mini=True).
+    weight : numpy.ndarray, shape (K,)
+       Number of stars represented by each sample, per unit initial cluster
+       mass (the change in INT_IMF across the sample's slice).
+    label : numpy.ndarray of int, shape (K,)
+       Evolutionary label of each sample (nearest original point).
+    mini : numpy.ndarray, shape (K,)
+       Initial mass of each sample in solar masses (only if return_mini=True).
+
+    Raises
+    ------
+    ValueError
+       If no segment of the isochrone has two or more distinct points.
+
+    Notes
+    -----
+    The isochrone is split into continuous segments (see ``_CONTINUOUS``);
+    each segment is sampled at the midpoints of equal path-length slices,
+    so every sample owns the stars in its slice.
     """
     data = iso.data if hasattr(iso,'data') else iso
     mag = np.vstack([np.asarray(data[n],float) for n in names]).T
@@ -152,12 +174,35 @@ def binary_sheet(iso,names,dphot,dwt,dlab,dmini,nq=12,qmin=0.1,maxlabel=3):
     For q near 1 on the RGB the secondary is placed at the end of the MS
     (a small approximation; such systems are rare).
 
+    Parameters
+    ----------
+    iso : Isochrone object, table or dict
+       The isochrone the dense samples were made from (needs LABEL, MINI and
+       the photometric columns).
+    names : list of str
+       Photometric columns, in the order of the columns of dphot.
+    dphot : numpy.ndarray, shape (K, B)
+       Absolute magnitudes of the dense samples (from dense_isochrone).
+    dwt : numpy.ndarray, shape (K,)
+       IMF weights of the dense samples.
+    dlab : numpy.ndarray of int, shape (K,)
+       Labels of the dense samples.
+    dmini : numpy.ndarray, shape (K,)
+       Initial masses of the dense samples (solar masses).
+    nq : int, optional
+       Number of mass-ratio bins.  Default 12.
+    qmin : float, optional
+       Smallest mass ratio.  Default 0.1.
+    maxlabel : int, optional
+       Last phase used for primaries.  Default 3 (through the RGB).
+
     Returns
     -------
-    bphot : array (Kb,B)
-       Combined absolute magnitudes.
-    bwt : array (Kb,)
-       Weights (primary weight times dq / (1-qmin)).
+    bphot : numpy.ndarray, shape (Kb, B)
+       Combined absolute magnitudes of primary plus secondary.
+    bwt : numpy.ndarray, shape (Kb,)
+       Weights: primary weight times dq / (1-qmin), so the binary sheet has
+       the same total weight as the primaries.
     """
     data = iso.data if hasattr(iso,'data') else iso
     lab = np.asarray(data['LABEL']).astype(int)
@@ -186,7 +231,27 @@ def binary_sheet(iso,names,dphot,dwt,dlab,dmini,nq=12,qmin=0.1,maxlabel=3):
 
 
 def extcoef(extdict,names):
-    """ Extinction coefficients A_band/A_V as an array."""
+    """
+    Extinction coefficients A_band/A_V for a list of bands.
+
+    Parameters
+    ----------
+    extdict : dict or tuple
+       Coefficients keyed by isochrone column name, or the (dict, table)
+       tuple returned by extinction.load().
+    names : list of str
+       Isochrone photometric columns.
+
+    Returns
+    -------
+    R : numpy.ndarray, shape (B,)
+       A_band/A_V for each band, in the order of names.
+
+    Raises
+    ------
+    KeyError
+       If a band has no coefficient.
+    """
     if isinstance(extdict,tuple):   # extinction.load() returns (dict,table)
         extdict = extdict[0]
     return np.array([extdict[n] for n in names],float)
@@ -194,11 +259,24 @@ def extcoef(extdict,names):
 
 def background_density(phot,pad=0.05):
     """
-    Uniform density over the data's range in (first band, colors) space.
-    The transformation from magnitudes to (m1, m1-m2, ...) has unit Jacobian,
-    so this is also a density in magnitude space.
+    Log of a uniform density over the data's range in (first band, colors)
+    space, used for field stars.
 
-    Returns the log density.
+    The transformation from magnitudes to (m1, m1-m2, ...) has unit
+    Jacobian, so this is also a density in magnitude space.
+
+    Parameters
+    ----------
+    phot : numpy.ndarray, shape (N, B)
+       Observed magnitudes.
+    pad : float, optional
+       Fractional padding added to each side of the 0.5-99.5 percentile
+       range.  Default 0.05.
+
+    Returns
+    -------
+    lnb : float
+       Log density (per mag^B).  Each dimension's range is at least 0.1 mag.
     """
     x = np.column_stack([phot[:,0]]+[phot[:,0]-phot[:,j] for j in range(1,phot.shape[1])])
     lo = np.percentile(x,0.5,axis=0)
@@ -247,6 +325,23 @@ class MagLikelihood:
        sigma(A_V).  It adds sigma^2 R R^T to each star's covariance (a
        rank-one term along the reddening vector, handled in closed form).
        Default False.
+
+    Attributes
+    ----------
+    nstars, nbands : int
+       Number of stars and bands.
+    R : numpy.ndarray, shape (B,)
+       Extinction coefficients A_band/A_V.
+    lnbg : float
+       Log field density (see background_density).
+    fbinary : float
+       Binary fraction from the last lnlike call (binaries=True only).
+
+    Examples
+    --------
+    >>> like = MagLikelihood(phot, err, grid, names, maglim=[20.5, np.inf])
+    >>> lnl, fc = like.lnlike([10.05, -1.2, 0.3, 14.0], return_fc=True)
+    >>> pmem = like.membership([10.05, -1.2, 0.3, 14.0])
     """
 
     def __init__(self,phot,err,grid,names,extdict=None,maglim=None,brightlim=None,limwidth=0.05,
@@ -283,7 +378,30 @@ class MagLikelihood:
 
     # -- model ---------------------------------------------------------------
     def absolute_model(self,logage,metal):
-        """ Dense absolute-magnitude isochrone, cached by (logage,metal)."""
+        """
+        Dense absolute-magnitude isochrone for one age and metallicity.
+
+        Results are cached by (logage, metal), so repeated calls during a fit
+        (which only changes A_V and distance) are free.
+
+        Parameters
+        ----------
+        logage : float
+           log10 of the age in years.
+        metal : float
+           Metallicity [M/H] (dex).
+
+        Returns
+        -------
+        dphot : numpy.ndarray, shape (K, B)
+           Absolute magnitudes of the dense samples.
+        dwt : numpy.ndarray, shape (K,)
+           IMF weights of the samples.
+        dlab : numpy.ndarray of int, shape (K,)
+           Labels of the samples.
+        bphot, bwt : numpy.ndarray
+           Binary-sheet magnitudes and weights (only if binaries=True).
+        """
         key = (round(float(logage),6),round(float(metal),6))
         if key in self._cache:
             return self._cache[key]
@@ -308,17 +426,49 @@ class MagLikelihood:
         return out
 
     def model(self,pars):
-        """ Observed-frame model samples and normalized weights."""
+        """
+        Single-star model samples in the observed frame.
+
+        Parameters
+        ----------
+        pars : array-like
+           [logage, metal, A_V, distmod, ...]; extra elements are ignored.
+
+        Returns
+        -------
+        mphot : numpy.ndarray, shape (K, B)
+           Apparent magnitudes of the samples.
+        w : numpy.ndarray, shape (K,)
+           IMF weights times the selection function (not normalized).
+        lab : numpy.ndarray of int, shape (K,)
+           Labels of the samples.
+        """
         logage,metal,av,mu = pars[:4]
         absphot,wt,lab = self.absolute_model(logage,metal)[:3]
         mphot = absphot + mu + av*self.R
-        # soft faint-limit selection in each band
+        # soft faint/bright-limit selection in each band
         w = wt*self.selection(mphot)
         return mphot,w,lab
 
     def model_binary(self,pars):
-        """ Observed-frame binary samples, selected weights and the total
-        intrinsic weight (binaries=True only)."""
+        """
+        Unresolved-binary model samples in the observed frame
+        (binaries=True only).
+
+        Parameters
+        ----------
+        pars : array-like
+           [logage, metal, A_V, distmod, ...].
+
+        Returns
+        -------
+        mphot : numpy.ndarray, shape (Kb, B)
+           Apparent magnitudes of the binary samples.
+        w : numpy.ndarray, shape (Kb,)
+           Weights times the selection function.
+        wtot : float
+           Total weight before selection (the intrinsic population).
+        """
         logage,metal,av,mu = pars[:4]
         bphot,bwt = self.absolute_model(logage,metal)[3:5]
         mphot = bphot + mu + av*self.R
@@ -326,9 +476,30 @@ class MagLikelihood:
 
     def _component(self,mphot,w,wtot=None):
         """
-        log density of one model component at each star.  With wtot (the
-        component's total weight before selection), the density is per unit
-        of intrinsic population, so it integrates to the observable fraction.
+        Log density of one model component (singles or binaries) at each star.
+
+        Parameters
+        ----------
+        mphot : numpy.ndarray, shape (K, B)
+           Apparent magnitudes of the component's samples.
+        w : numpy.ndarray, shape (K,)
+           Selected weights of the samples.
+        wtot : float, optional
+           The component's total weight before selection.  If given, the
+           density is per unit of intrinsic population (it integrates to the
+           observable fraction); otherwise it is normalized to one.
+
+        Returns
+        -------
+        lnp : numpy.ndarray, shape (N,)
+           Log density at each star, summed over its knn nearest samples.
+           -inf if the component has no observable weight.
+
+        Notes
+        -----
+        With differential reddening (self._dav > 0) each star's covariance is
+        D + s^2 R R^T; its inverse and determinant come from the
+        Sherman-Morrison formula, so the cost is the same as without it.
         """
         wsum = np.sum(w)
         if not np.isfinite(wsum) or wsum<=0:
@@ -339,12 +510,13 @@ class MagLikelihood:
         k = min(self.knn,len(mphot))
         s2 = self._dav**2
         if s2>0:
-            # neighbour search in a space compressed along the reddening
+            # neighbor search in a space compressed along the reddening
             # vector, so points displaced along it by the spread are found
             rhat = self.R/np.linalg.norm(self.R)
             sig = np.median(self.err)
             f = sig/np.sqrt(sig**2+s2*np.sum(self.R**2))
             def squash(x):
+                """Shrink the component of x along the reddening vector by f."""
                 return x-(1-f)*np.outer(x@rhat,rhat)
             dist,ind = cKDTree(squash(mphot)).query(squash(self.phot),k=k)
         else:
@@ -363,7 +535,22 @@ class MagLikelihood:
         return logsumexp(-0.5*chi2+lnp[ind],axis=1)+lnnorm
 
     def selection(self,mphot):
-        """ Soft selection function (faint and bright limits) at model points."""
+        """
+        Soft selection function at model points.
+
+        Each limit is a normal CDF of width limwidth, so the edge is smooth
+        and the likelihood stays continuous in A_V and distance.
+
+        Parameters
+        ----------
+        mphot : numpy.ndarray, shape (K, B)
+           Apparent magnitudes.
+
+        Returns
+        -------
+        sel : numpy.ndarray, shape (K,)
+           Probability (0-1) that a star at each point is in the catalog.
+        """
         sel = np.ones(len(mphot))
         for j in range(self.nbands):
             if np.isfinite(self.maglim[j]):
@@ -373,6 +560,21 @@ class MagLikelihood:
         return sel
 
     def inrange(self,pars):
+        """
+        Check whether parameters are inside the allowed range.
+
+        Parameters
+        ----------
+        pars : array-like
+           [logage, metal, A_V, distmod] plus, optionally, sigma(A_V) (with
+           diffred=True, 0-3 mag) or a fixed cluster fraction (0-1).
+
+        Returns
+        -------
+        ok : bool
+           True if age and metallicity are inside the grid, A_V >= 0 and the
+           optional fifth element is in its range.
+        """
         logage,metal,av,mu = pars[:4]
         g = self.grid
         if not (np.log10(g.minage)<=logage<=np.log10(g.maxage)):
@@ -392,13 +594,20 @@ class MagLikelihood:
     # -- likelihood ------------------------------------------------------------
     def lnlike_stars(self,pars):
         """
-        Per-star log likelihood terms.
+        Log cluster density at each star.
+
+        Parameters
+        ----------
+        pars : array-like
+           [logage, metal, A_V, distmod] or, with diffred=True,
+           [..., sigma(A_V)].
 
         Returns
         -------
-        lncl : array (N,)
-           log of the cluster density at each star (normalized over the
-           observable part of the isochrone).
+        lncl : numpy.ndarray, shape (N,)
+           Log of the cluster density at each star, normalized over the
+           observable part of the isochrone.  With binaries, it uses the
+           current self.fbinary.
         """
         self._dav = float(pars[4]) if (self.diffred and len(pars)>4) else 0.0
         mphot,w,lab = self.model(pars)
@@ -416,7 +625,20 @@ class MagLikelihood:
         return self._mix(self.fbinary)
 
     def _mix(self,fb):
-        """ Normalized cluster density for intrinsic binary fraction fb."""
+        """
+        Log cluster density for a given intrinsic binary fraction.
+
+        Parameters
+        ----------
+        fb : float
+           Intrinsic binary fraction (clipped to 1e-6 - 1-1e-6).
+
+        Returns
+        -------
+        lncl : numpy.ndarray, shape (N,)
+           log{[(1-fb) p_s + fb p_b] / [(1-fb) A_s + fb A_b]}, where A_s and
+           A_b are the observable fractions from the last lnlike_stars call.
+        """
         fb = np.clip(fb,1e-6,1-1e-6)
         norm = (1-fb)*self._As+fb*self._Ab
         return np.logaddexp(np.log(1-fb)+self._lns,np.log(fb)+self._lnb)-np.log(norm)
@@ -425,9 +647,23 @@ class MagLikelihood:
         """
         Total log likelihood.
 
-        pars = [logage, metal, A_V, distmod] or [..., fc].  If fc is not given
-        in pars or as a keyword, it is set to its maximum-likelihood value
-        (profiled with a few EM iterations).
+        Parameters
+        ----------
+        pars : array-like
+           [logage, metal, A_V, distmod].  The fifth element, if present, is
+           sigma(A_V) with diffred=True, or else a fixed cluster fraction.
+        fc : float, optional
+           Fixed cluster fraction.  If not given (here or in pars), it is set
+           to its maximum-likelihood value by EM.
+        return_fc : bool, optional
+           Also return the cluster fraction.  Default False.
+
+        Returns
+        -------
+        lnl : float
+           Log likelihood; -inf if pars are out of range.
+        fc : float
+           Cluster fraction used (only if return_fc=True; NaN if out of range).
         """
         pars = np.asarray(pars,float)
         if not self.inrange(pars):
@@ -450,7 +686,22 @@ class MagLikelihood:
         return (ll,fc) if return_fc else ll
 
     def profile_fc(self,lncl,niter=50):
-        """ Maximum-likelihood cluster fraction by EM."""
+        """
+        Maximum-likelihood cluster fraction by expectation maximization.
+
+        Parameters
+        ----------
+        lncl : numpy.ndarray, shape (N,)
+           Log cluster density at each star.
+        niter : int, optional
+           Maximum number of iterations.  Default 50 (stops at a change
+           below 1e-6).
+
+        Returns
+        -------
+        fc : float
+           Cluster fraction.
+        """
         fc = 0.9
         for i in range(niter):
             a = np.log(fc)+lncl
@@ -465,11 +716,22 @@ class MagLikelihood:
 
     def profile_fc_fb(self):
         """
-        Maximum-likelihood cluster fraction and intrinsic binary fraction:
-        a bounded 1D search in fb with the cluster fraction set by EM.
+        Maximum-likelihood cluster and intrinsic binary fractions.
+
+        A bounded one-dimensional search in fb, with the cluster fraction set
+        by EM at each trial.  Uses the components stored by the last
+        lnlike_stars call.
+
+        Returns
+        -------
+        fc : float
+           Cluster fraction.
+        fb : float
+           Intrinsic binary fraction.
         """
         import scipy.optimize
         def negll(fb):
+            """Negative log likelihood at binary fraction fb (fc profiled)."""
             lncl = self._mix(fb)
             fc = self.profile_fc(lncl)
             return -np.sum(np.logaddexp(np.log(fc)+lncl,np.log(1-fc)+self.lnbg))
@@ -479,7 +741,21 @@ class MagLikelihood:
         return self.profile_fc(self._mix(fb)),fb
 
     def membership(self,pars,fc=None):
-        """ Probability that each star belongs to the cluster."""
+        """
+        Probability that each star belongs to the cluster.
+
+        Parameters
+        ----------
+        pars : array-like
+           [logage, metal, A_V, distmod] (or with sigma(A_V), see lnlike).
+        fc : float, optional
+           Cluster fraction.  Default: its maximum-likelihood value.
+
+        Returns
+        -------
+        pmem : numpy.ndarray, shape (N,)
+           f_c p_cl / [f_c p_cl + (1-f_c) p_field] for each star.
+        """
         if self.binaries:
             ll,fcp = self.lnlike(pars,return_fc=True)   # sets fbinary
             fc = fcp if fc is None else fc
@@ -493,13 +769,32 @@ class MagLikelihood:
     # -- coarse scans for the starting points --------------------------------
     def coarse_scan_like(self,logages,metals,avs,mus,nsub=1000,inflate=0.05,seed=0,verbose=False):
         """
-        Coarse grid of the actual likelihood, on a random subsample of nsub
-        stars with uncertainties inflated by `inflate` mag (in quadrature) so
-        the peaks are wide enough for a coarse grid.  Complements the
-        nearest-neighbour scan, which can prefer the wrong basin when the
-        field contamination is high.
+        Coarse grid of the likelihood itself, for starting points.
 
-        Returns best [logage, metal, av, mu] and a score cube (-lnL).
+        Uses a random subsample of nsub stars with uncertainties inflated by
+        `inflate` mag (in quadrature), so the peaks are wide enough for a
+        coarse grid.  It complements coarse_scan, which can prefer the wrong
+        basin when field contamination is high.
+
+        Parameters
+        ----------
+        logages, metals, avs, mus : array-like
+           Grid values of log age, [M/H], A_V and distance modulus.
+        nsub : int, optional
+           Number of stars used.  Default 1000.
+        inflate : float, optional
+           Uncertainty added in quadrature (mag).  Default 0.05.
+        seed : int, optional
+           Random seed for the subsample.  Default 0.
+        verbose : bool, optional
+           Print progress.  Default False.
+
+        Returns
+        -------
+        best : list
+           [logage, metal, A_V, distmod] of the best cell.
+        score : numpy.ndarray, shape (len(logages), len(metals), len(avs), len(mus))
+           -lnL in each cell (inf where out of range).
         """
         rng = np.random.default_rng(seed)
         idx = np.arange(self.nstars)
@@ -528,13 +823,29 @@ class MagLikelihood:
 
     def coarse_scan(self,logages,metals,avs,mus,cap=3.0,verbose=False):
         """
-        Fast symmetric nearest-neighbour score for the starting grid search.
-        For each star, the distance to the nearest model sample (in units of
-        its uncertainty, capped at `cap` sigma); plus, for the observable part
-        of the model, the weighted distance to the nearest star.  The second
-        term penalizes isochrone sections where no stars are seen.
+        Fast symmetric nearest-neighbor score for the starting grid search.
 
-        Returns best [logage, metal, av, mu] and the score cube.
+        The score is the mean squared distance from each star to the nearest
+        model sample (in units of its uncertainty, capped at `cap` sigma), plus
+        the IMF-weighted mean squared distance from each observable model
+        sample to the nearest star.  The second term penalizes isochrone
+        sections where no stars are seen.
+
+        Parameters
+        ----------
+        logages, metals, avs, mus : array-like
+           Grid values of log age, [M/H], A_V and distance modulus.
+        cap : float, optional
+           Cap on each distance, in sigma.  Default 3.
+        verbose : bool, optional
+           Print progress.  Default False.
+
+        Returns
+        -------
+        best : list
+           [logage, metal, A_V, distmod] of the best cell.
+        score : numpy.ndarray, shape (len(logages), len(metals), len(avs), len(mus))
+           Score in each cell (lower is better; inf where out of range).
         """
         dtree = cKDTree(self.phot)
         sig = np.sqrt(np.mean(self.err**2,axis=1))

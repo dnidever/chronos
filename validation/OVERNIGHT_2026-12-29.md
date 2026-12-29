@@ -35,7 +35,7 @@ Model mismatch (MIST v1.2 data, PARSEC fit, DECam; MIST→MIST control is perfec
 - σ(A_V)=0.1 without the term: scatter log age / [M/H] / μ = 0.034 / 0.089 / 0.031 → with it 0.010 / 0.024 / 0.014
 - recovered σ(A_V): 0.032 / 0.087 / 0.187 for 0.05 / 0.1 / 0.2 (slightly low; σ_sys floor absorbs some); 0 when there is none
 - GCs: gaia3 low-red unchanged (σ(A_V) ~0.03); one CMD gets worse (σ(A_V) absorbs sequence width, Δμ +0.29) → don't use with 2 bands
-- high-red/bulge: A_V scan to 5 + σ(A_V): Δμ +0.41 → +0.22 but only 4/18 within 0.3 mag; still fail (colour-dependent Gaia extinction, crowding)
+- high-red/bulge: A_V scan to 5 + σ(A_V): Δμ +0.41 → +0.22 but only 4/18 within 0.3 mag; still fail (color-dependent Gaia extinction, crowding)
 
 ## Reproducibility
 Run A rerun with the current code (`synth/out3`, 700/700 ok) matches run A to the third decimal.
@@ -75,5 +75,5 @@ v1 20.6, A 11.7, A rerun 21.4, B 26.2, C 26.2, mismatch 16.6, diffred synth ≈ 
 ## Open items / need your call
 - Commit the branch (and push / PR) — yours to approve.
 - Ages could be compared with VandenBerg et al. (2013) next.
-- Next model upgrades the GC results point to: α-enhanced grid, colour-dependent extinction coefficients (needed for bulge clusters).
+- Next model upgrades the GC results point to: α-enhanced grid, color-dependent extinction coefficients (needed for bulge clusters).
 - Intro references in the draft are placeholders.
