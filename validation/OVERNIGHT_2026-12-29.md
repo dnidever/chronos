@@ -50,6 +50,13 @@ Outside one half-light radius, 13.5≤G≤19.5, ≤8000 stars. Versus Harris (20
 - bulge / high-reddening clusters fail (A_V>2 beyond the scan, differential reddening)
 - HB test (maxlabel=3, no HB/AGB in the model): Gaia3 Δμ +0.08 but scatter 0.12 (vs 0.09) and [M/H] scatter 0.42; one CMD worse (+0.25) → keep the default (HB included)
 
+## Baumgardt & Vasiliev (2021) comparison (added 2026-12-29, after the user's OK)
+Table parsed from the BV21 database page into `validation/gc/bv21_distances.txt` (167 clusters); `compare_bv21.py`.
+- Gaia 3 bands: fit − BV21 = +0.030 (scatter 0.069) — better than Harris − BV21 itself (−0.031, scatter 0.081)
+- one CMD: +0.138 (0.098); binary model gaia3 +0.066 (0.092); diffred gaia3 +0.063 (0.075)
+- outliers +0.14 to +0.22: NGC 288, 362, 1851, 2808, 6205, 6715; unchanged without the HB, mostly fitted young (log age ≈ 10.0)
+  → age–distance degeneracy at the turnoff / scaled-solar models, not the HB
+
 ## Outputs
 - Paper draft: `~/papers/chronos/paper/ms.tex` → `ms.pdf` (compiles; figures in `figures/`, table from `figures/tab_sims.txt`)
 - Tempest: `synth/{out (v1), out2 (A), out3 (A rerun, current code), out_bin (B), out_mcmc (C)}`,
@@ -61,7 +68,6 @@ v1 20.6, A 11.7, A rerun 21.4, B 26.2, C 26.2, mismatch 16.6, diffred synth ≈ 
 
 ## Open items / need your call
 - Commit the branch (and push / PR) — yours to approve.
-- Literature comparison: Baumgardt & Vasiliev (2021) distances and VandenBerg et al. (2013) ages would be
-  better references than Harris; I did not download them (needs your OK to fetch).
+- Ages could be compared with VandenBerg et al. (2013) next.
 - Next model upgrades the GC results point to: α-enhanced grid, colour-dependent extinction coefficients (needed for bulge clusters).
 - Intro references in the draft are placeholders.
