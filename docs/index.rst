@@ -2,7 +2,7 @@
 Chronos
 *******
 
-.. image:: _static/logo/chronos_logo.png
+.. image:: _static/logo/chronos_clockmark.png
    :alt: Chronos logo
    :width: 420
 

@@ -6,6 +6,7 @@ scipy
 sphinx
 sphinx_astropy
 emcee
+corner
 dlnpyutils
 pandas
 dill

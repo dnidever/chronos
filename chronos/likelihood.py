@@ -19,6 +19,8 @@ normalized to one.  B is a uniform density over the data's range in
 
 import numpy as np
 from scipy.spatial import cKDTree
+
+__all__ = ['photprep','dense_isochrone','binary_sheet','extcoef','background_density','MagLikelihood']
 from scipy.special import logsumexp, ndtr
 
 # Label transitions that are continuous along the isochrone (PARSEC labels):

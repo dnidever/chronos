@@ -13,6 +13,6 @@ setup(name="thechronos",
       url='https://github.com/dnidever/chronos',
       packages=find_packages(exclude=["tests"]),
 #      scripts=['bin/dopfit','bin/dopjointfit','bin/doppler'],
-      requires=['numpy','astropy(>=4.0)','scipy','dlnpyutils','emcee','cornner'],
+      requires=['numpy','astropy(>=4.0)','scipy','dlnpyutils','emcee','corner'],
       include_package_data=True,
 )

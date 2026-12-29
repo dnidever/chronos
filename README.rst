@@ -1,5 +1,5 @@
 
-.. image:: docs/_static/logo/chronos_logo.png
+.. image:: docs/_static/logo/chronos_clockmark.png
    :alt: Chronos
    :width: 480
 
