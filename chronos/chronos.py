@@ -1112,7 +1112,7 @@ def cmdfigure(figfile,cat,catnames,iso,isonames,out,annotlabels=None,figsize=10,
     string = r'Age=%5.2e$\pm$%5.1e  metal=%5.2f$\pm$%5.2f' % \
                (out['age'][0],out['ageerr'][0],out['metal'][0],out['metalerr'][0])
     string += '\n'
-    string += 'ext=%5.2f$\pm$%5.2f  distmod=%5.2f$\pm$%5.2f' % \
+    string += r'ext=%5.2f$\pm$%5.2f  distmod=%5.2f$\pm$%5.2f' % \
                (out['ext'][0],out['exterr'][0],out['distmod'][0],out['distmoderr'][0])
     ax.annotate(string,xy=(np.mean(xr),yr[0]-dln.valrange(yr)*0.05),ha='center',color='black')
     plt.savefig(figfile,bbox_inches='tight')

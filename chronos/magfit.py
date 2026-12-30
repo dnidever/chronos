@@ -242,10 +242,24 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
             start[i] = v
         starts = [start]
 
+    lo_b,hi_b = _bounds(free,grid)
+    pscale = np.array([0.1,0.15,0.05,0.1,0.05])[free]
+
     def nll(theta):
-        """Negative log likelihood of the free parameters (1e30 if invalid)."""
-        ll = like.lnlike(lp(_full(theta,free,fixvals)))
-        return -ll if np.isfinite(ll) else 1e30
+        """
+        Negative log likelihood of the free parameters.
+
+        Points outside the bounds are evaluated at the nearest point inside,
+        plus a smooth quadratic penalty, so the simplex can settle on a grid
+        edge instead of meeting a wall of invalid values.  Returns 1e30 if
+        the likelihood itself is not finite.
+        """
+        theta = np.asarray(theta,float)
+        tc = np.clip(theta,lo_b,hi_b)
+        ll = like.lnlike(lp(_full(tc,free,fixvals)))
+        if not np.isfinite(ll):
+            return 1e30
+        return -ll+1e3*np.sum(((theta-tc)/pscale)**2)
 
     def simplex_for(x0,scale):
         """Initial Nelder-Mead simplex around x0 with steps scale.  Steps go
@@ -266,20 +280,36 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
                                                 'fatol':fatol,'maxiter':2000,'maxfev':4000})
 
     # Refine with Nelder-Mead (likelihood has kinks at grid nodes, so avoid
-    # gradient methods): a loose pass from every start, then two tighter
-    # passes from the best one.
-    scale = np.array([0.1,0.15,0.05,0.1,0.05])[free]
+    # gradient methods): a loose pass from every start, then tighter passes
+    # from the two best distinct ones, and a final restart from the best
+    # (a fresh simplex catches one that collapsed early).
+    scale = pscale.copy()
     starts = [list(st[:4])+[st[4] if len(st)>4 else (0.1 if diffred else 0.0)] for st in starts]
     if len(starts)==0:
         raise ValueError('The coarse scan found no valid starting point')
     trials = [nelder_mead(np.array(st,float)[free],scale,1e-2,0.5) for st in starts]
-    res = min(trials,key=lambda r: r.fun)
     if verbose:
         for st,r in zip(starts,trials):
             print('  start',np.round(st,3),'-> lnL=%.2f' % -r.fun)
-    for it in range(2):
-        scale = scale*0.3
-        res = nelder_mead(res.x,scale,1e-3,1e-2)
+    order = np.argsort([r.fun for r in trials])
+    polish = [trials[order[0]]]
+    for k in order[1:]:
+        # second candidate: the next best that is not the same solution
+        if np.any(np.abs(trials[k].x-polish[0].x)>pscale):
+            polish.append(trials[k])
+            break
+    finals = []
+    for r in polish:
+        sc = scale.copy()
+        for it in range(2):
+            sc = sc*0.3
+            r = nelder_mead(np.clip(r.x,lo_b,hi_b),sc,1e-3,1e-2)
+        finals.append(r)
+    res = min(finals,key=lambda r: r.fun)
+    r2 = nelder_mead(np.clip(res.x,lo_b,hi_b),scale*0.3,1e-3,1e-2)
+    if r2.fun<res.fun:
+        res = r2
+    res.x = np.clip(res.x,lo_b,hi_b)
     nstartused = len(starts)
     best = _full(res.x,free,fixvals)
     lnlmax,fc = like.lnlike(lp(best),return_fc=True)

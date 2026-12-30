@@ -328,6 +328,11 @@ class MagLikelihood:
        rank-one term along the reddening vector, handled in closed form).
        Default False.
 
+    Raises
+    ------
+    ValueError
+       If phot and err differ in shape or there are fewer than two stars.
+
     Attributes
     ----------
     nstars, nbands : int
@@ -348,9 +353,13 @@ class MagLikelihood:
 
     def __init__(self,phot,err,grid,names,extdict=None,maglim=None,brightlim=None,limwidth=0.05,
                  dmag=0.02,knn=64,minlabel=1,maxlabel=7,binaries=False,nq=12,diffred=False):
-        self.phot = np.asarray(phot,float)
-        self.err = np.asarray(err,float)
+        self.phot = np.atleast_2d(np.asarray(phot,float))
+        self.err = np.atleast_2d(np.asarray(err,float))
+        if self.phot.shape!=self.err.shape:
+            raise ValueError('phot and err must have the same shape')
         self.nstars,self.nbands = self.phot.shape
+        if self.nstars<2:
+            raise ValueError('At least two stars are needed (got %d)' % self.nstars)
         self.grid = grid
         self.names = list(names)
         if extdict is None:
