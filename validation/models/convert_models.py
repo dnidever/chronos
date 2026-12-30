@@ -28,6 +28,7 @@ Usage
 
     python convert_models.py basti DIR_OF_TARBALLS OUT.fits.gz
     python convert_models.py mist  MIST_TARBALL.txz OUT.fits.gz
+    python convert_models.py mist  'mist25/x/*afe_p4_vvcrit0.4*' OUT.fits.gz
 
 Ages are taken on a regular grid in log age (``--logage0``, ``--logage1``,
 ``--dlogage``; default 9.0 to 10.2 in steps of 0.04 dex), snapped to the
@@ -310,14 +311,62 @@ def read_basti(tardir, args):
 MIST_PHASE = {-1: 0, 0: 1, 2: 3, 3: 4, 4: 7, 5: 8, 6: 9, 9: 9}
 
 
-def read_mist(tarpath, args, bands=('Gaia_G_EDR3', 'Gaia_BP_EDR3', 'Gaia_RP_EDR3')):
+def salaris_mh(feh, afe):
     """
-    Read MIST v1.2 ``.iso.cmd`` isochrone files from the UBVRIplus tarball.
+    Global metallicity of an alpha-enhanced mixture (Salaris et al. 1993).
 
     Parameters
     ----------
-    tarpath : str
-       Path to ``MIST_v1.2_vvcrit0.4_UBVRIplus.txz``.
+    feh, afe : float
+       [Fe/H] and [alpha/Fe].
+
+    Returns
+    -------
+    float
+       [M/H] = [Fe/H] + log10(0.694*10**[alpha/Fe] + 0.306).
+    """
+    return feh+np.log10(0.694*10**afe+0.306)
+
+
+def _mist_sources(src):
+    """
+    Yield (name, text) for every MIST isochrone file in a tarball or glob.
+
+    Parameters
+    ----------
+    src : str
+       A ``.txz``/``.tar.gz`` tarball of ``.iso.cmd`` files (MIST v1.2), or a
+       glob pattern of extracted files (MIST v2.5 ``*.iso.UBVRIplus``).
+
+    Yields
+    ------
+    name : str
+       File name.
+    text : str
+       File contents.
+    """
+    if os.path.isfile(src) and tarfile.is_tarfile(src):
+        with tarfile.open(src) as tar:
+            for m in tar.getmembers():
+                if m.isfile() and m.name.endswith('.iso.cmd'):
+                    yield m.name, tar.extractfile(m).read().decode()
+    else:
+        for f in sorted(glob.glob(src)):
+            with open(f) as fh:
+                yield f, fh.read()
+
+
+def read_mist(src, args, bands=('Gaia_G_EDR3', 'Gaia_BP_EDR3', 'Gaia_RP_EDR3')):
+    """
+    Read MIST isochrone files with Gaia EDR3 photometry.
+
+    Works for the MIST v1.2 UBVRIplus tarball (solar-scaled) and for
+    extracted MIST v2.5 UBVRIplus files (which also come alpha-enhanced).
+
+    Parameters
+    ----------
+    src : str
+       Tarball path or glob pattern (see :func:`_mist_sources`).
     args : argparse.Namespace
        Age grid options.
     bands : tuple of str, optional
@@ -327,32 +376,37 @@ def read_mist(tarpath, args, bands=('Gaia_G_EDR3', 'Gaia_BP_EDR3', 'Gaia_RP_EDR3
     -------
     astropy.table.Table
        All isochrones in the Chronos format.  [M/H] is the initial [Fe/H]
-       (MIST v1.2 is solar-scaled).
+       plus the Salaris et al. (1993) term for the file's [alpha/Fe] (zero for
+       v1.2).
     """
     tabs = []
-    with tarfile.open(tarpath) as tar:
-        for m in tar.getmembers():
-            if not m.name.endswith('.iso.cmd'):
-                continue
-            lines = tar.extractfile(m).read().decode().splitlines()
-            # header line with column names precedes each age block
-            hdr = [l for l in lines if l.startswith('# EEP')][0].lstrip('#').split()
-            ci = {c: i for i, c in enumerate(hdr)}
-            rows = np.array([l.split() for l in lines if l.strip() and not l.startswith('#')], float)
-            la_all = rows[:, ci['log10_isochrone_age_yr']]
-            keep = snap(target_ages(args), np.unique(la_all))
-            feh = rows[0, ci['[Fe/H]_init']]
-            for a in keep:
-                r = rows[la_all == a]
-                r = r[np.argsort(r[:, ci['initial_mass']], kind='stable')]
-                phase = r[:, ci['phase']].astype(int)
-                lab = np.array([MIST_PHASE.get(p, 9) for p in phase])
-                logl, logte = r[:, ci['log_L']], r[:, ci['log_Teff']]
-                lab = label_isochrone(logl, logte, label=lab)
-                tabs.append(finish_table(r[:, ci['initial_mass']], r[:, ci['star_mass']],
-                                         logl, logte, lab, [r[:, ci[b]] for b in bands],
-                                         round(feh, 3), round(a, 4)))
-            print(m.name, len(tabs))
+    for name, txt in _mist_sources(src):
+        lines = txt.splitlines()
+        # [a/Fe] from the "Yinit Zinit [Fe/H] [a/Fe] v/vcrit" header block
+        afe = 0.0
+        for i, l in enumerate(lines):
+            if '[a/Fe]' in l and i+1 < len(lines):
+                afe = float(lines[i+1].lstrip('#').split()[3])
+                break
+        # header line with column names precedes each age block
+        hdr = [l for l in lines if l.startswith('# EEP')][0].lstrip('#').split()
+        ci = {c: i for i, c in enumerate(hdr)}
+        rows = np.array([l.split() for l in lines
+                         if l.strip() and not l.startswith('#') and len(l.split()) == len(hdr)], float)
+        la_all = np.round(rows[:, ci['log10_isochrone_age_yr']], 4)
+        keep = snap(target_ages(args), np.unique(la_all))
+        mh = salaris_mh(rows[0, ci['[Fe/H]_init']], afe)
+        for a in keep:
+            r = rows[la_all == a]
+            r = r[np.argsort(r[:, ci['initial_mass']], kind='stable')]
+            phase = r[:, ci['phase']].astype(int)
+            lab = np.array([MIST_PHASE.get(p, 9) for p in phase])
+            logl, logte = r[:, ci['log_L']], r[:, ci['log_Teff']]
+            lab = label_isochrone(logl, logte, label=lab)
+            tabs.append(finish_table(r[:, ci['initial_mass']], r[:, ci['star_mass']],
+                                     logl, logte, lab, [r[:, ci[b]] for b in bands],
+                                     round(mh, 3), round(a, 4)))
+        print(name, 'afe', afe, len(tabs))
     return vstack(tabs)
 
 
