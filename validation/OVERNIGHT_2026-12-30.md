@@ -17,9 +17,7 @@ They are fitted with distances 0.14–0.22 mag too large and [M/H] too low (M13:
 | **Ridge lines at the BV21 distance.** | The fits get sensible [M/H] (M13 −1.32 = [Fe/H] + 0.2 α-correction), but the observed MS below the turnoff is bluer than PARSEC. The offset grows to −10 to −45 mmag in G−RP at M_G = 4–5 in most clusters, and the outliers are at the large end. The free fit absorbs this with lower [M/H] plus a larger distance. |
 | **Metallicity pattern.** | NGC 288, 362, 1851 and 2808 all have [Fe/H] between −1.24 and −1.15. NGC 5904 and 6723 (−1.27, −1.12) are offset by +0.07 to +0.08. The most metal-poor clusters and 47 Tuc are near 0. |
 
-**Conclusion:** a PARSEC v1.2S main-sequence color problem, strongest near [Fe/H] ≈ −1.2. It is not a problem with the method or the data selection.
-
-**Suggested next step (needs your OK, because it's a download):** fit the same clusters with MIST and/or BaSTI-IAC isochrones in Gaia EDR3 bands. BaSTI also has α-enhanced grids. We only have MIST in DECam bands.
+**Conclusion (revised the same day, see section 5):** not a problem with the method or the data selection. The overnight conclusion, a PARSEC-specific color problem, did not survive the test with other grids: the six clusters stay too far with every grid.
 
 ## 2. Optimizer fix
 
@@ -61,6 +59,24 @@ They are fitted with distances 0.14–0.22 mag too large and [M/H] too low (M13:
   - a new subsection, "The outliers", with the tests above and a new ridge-line figure;
   - a summary sentence.
 - Compiles with no warnings or undefined citations.
+
+## 5. Follow-up: four other isochrone grids (2026-12-30, afternoon)
+
+Downloaded (with the user's OK) to Tempest `/home/group/davidnidever/chronos/models`: BaSTI-IAC Gaia (E)DR3 isochrones, solar-scaled and [α/Fe]=+0.4 (overshooting, diffusion, η=0.3, Y=0.247); MIST v1.2 UBVRIplus (v/vcrit 0.4); MIST v2.5 UBVRIplus (released 2026-02; [α/Fe]=+0.4, v/vcrit 0.4 used). Converted with `validation/models/convert_models.py` (PARSEC-style labels, Kroupa INT_IMF, which matches PARSEC exactly; BaSTI's interpolated tip-to-ZAHB bridge dropped; Salaris [M/H] for α-enhanced grids; log age 9.0–10.2). `run_gc.py` takes `CHRONOS_GRID`. Fits: `gc/out_{basti_p04,basti_p00,mist12,mist25_p4}` plus `_fixmu` runs; summary in `validation/gc/model_comparison.txt` (made by `compare_models.py`). 45 core-h.
+
+| Grid (G,BP,RP; 28 clusters) | μ − BV21 | scatter | >0.1 mag | median log age | outliers vs other clusters |
+|---|---|---|---|---|---|
+| PARSEC | +0.031 | 0.069 | 8 | 10.10 | +0.16 |
+| BaSTI solar | −0.045 | 0.085 | 9 | 10.14 | +0.20 |
+| BaSTI α | −0.057 | 0.095 | 13 | 10.12 | +0.17 |
+| MIST v2.5 α | +0.094 | 0.097 | 14 | 10.13 | +0.17 |
+| MIST v1.2 | −0.071 | 0.132 | 14 | 10.18 (14 at the 15.8 Gyr edge) | +0.27 |
+
+- PARSEC gives the most consistent distances. The spread of the median offset across grids is 0.17 mag: that is the model systematic.
+- The outliers move by up to 0.2 mag between grids (BaSTI α puts NGC 362, 1851, 6715 within 0.04 of BV21; not 288 or 6205), but relative to the other clusters in the same grid they are +0.16 to +0.27 mag farther in every grid. So they are a property of these clusters (e.g. helium-enhanced populations, bluer MS at fixed L) or of their BV21 distances, not of PARSEC.
+- Likelihoods are comparable across grids (same stars, same likelihood). Best grid per cluster: PARSEC 7, BaSTI solar 7, MIST v2.5 7, BaSTI α 6, MIST v1.2 1. Metal-poor clusters lean to BaSTI; NGC 6254/6397/6838 to MIST v2.5.
+- Possible next tests: BV21's parallax-only distances for the six; isochrones with a helium spread (BaSTI has Y = 0.275–0.32 grids).
+- Paper: new subsection "Other stellar models", table and figure (fig_gc_models); summary revised; pushed to Overleaf.
 
 ## Core-hours tonight
 GC test arrays ≈ 8, optimizer GC reruns ≈ 3, synthetic rerun 15.8, ridges and interpolation < 1, tests 0.3, figures < 0.5 → ≈ 29 core-h.

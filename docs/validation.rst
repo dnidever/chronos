@@ -40,7 +40,12 @@ clusters are not yet fitted well.
 Six clusters (NGC 288, 362, 1851, 2808, 6205 and 6715) come out 0.14-0.22 mag
 too distant.  Blending of the BP/RP photometry, the faint limit, binaries,
 the optimizer and the isochrone interpolation were all tested and ruled out.
-At the Baumgardt & Vasiliev distances the observed main sequence is bluer
-than PARSEC's by up to a few hundredths of a magnitude, most strongly near
-[Fe/H] = -1.2, so these offsets reflect the stellar models rather than the
-fitting method.  ``validation/OVERNIGHT_2026-12-30.md`` has the details.
+Refitting all clusters with four other grids (BaSTI-IAC solar-scaled and
+alpha-enhanced, MIST v1.2 and the alpha-enhanced MIST v2.5) shows that these
+six stay 0.16-0.27 mag farther than the other clusters with every grid, so
+the offset belongs to these clusters (or their reference distances) rather
+than to PARSEC.  PARSEC gives the most consistent distances of the five
+grids (+0.03 +/- 0.07 mag from Baumgardt & Vasiliev); the median offsets of
+the grids span 0.17 mag.  ``validation/models/convert_models.py`` converts
+BaSTI and MIST isochrones to the Chronos grid format, and
+``validation/OVERNIGHT_2026-12-30.md`` has the details.
