@@ -36,3 +36,11 @@ Baumgardt & Vasiliev (2021) to +0.03 mag with a scatter of 0.07 mag; with
 one CMD the offset is +0.14 mag.  Metallicities from the three broad Gaia
 bands are weak (0.3 dex scatter against Harris 2010), and reddened bulge
 clusters are not yet fitted well.
+
+Six clusters (NGC 288, 362, 1851, 2808, 6205 and 6715) come out 0.14-0.22 mag
+too distant.  Blending of the BP/RP photometry, the faint limit, binaries,
+the optimizer and the isochrone interpolation were all tested and ruled out.
+At the Baumgardt & Vasiliev distances the observed main sequence is bluer
+than PARSEC's by up to a few hundredths of a magnitude, most strongly near
+[Fe/H] = -1.2, so these offsets reflect the stellar models rather than the
+fitting method.  ``validation/OVERNIGHT_2026-12-30.md`` has the details.

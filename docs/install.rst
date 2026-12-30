@@ -34,3 +34,11 @@ Dependencies
 - `dlnpyutils <https://github.com/dnidever/dlnpyutils>`_.  Its current PyPI
   release imports ``pandas`` and ``dill`` without declaring them, so install
   those too.
+
+Running the tests
+=================
+
+The unit tests use ``pytest``::
+
+    pytest            # fast tests (about a second after import)
+    pytest -m slow    # also fits a simulated cluster with the real grid (minutes)
