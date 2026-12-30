@@ -14,6 +14,8 @@ import matplotlib.pyplot as plt
 outdir,catdir,figdir = sys.argv[1:4]
 os.makedirs(figdir,exist_ok=True)
 t = vstack([Table.read(f) for f in sorted(glob.glob(outdir+'/*.fits'))])
+t['cluster'] = np.char.strip(np.asarray(t['cluster']).astype(str))
+t['bandset'] = np.char.strip(np.asarray(t['bandset']).astype(str))
 t['mu0_h'] = t['harris_dmodv']-3.1*t['harris_ebv']; t['av_h'] = 3.1*t['harris_ebv']
 low = (t['harris_ebv']<0.3)&(t['cluster']!='NGC5139')
 # --- comparison with Harris (2010) and Baumgardt & Vasiliev (2021) ---
@@ -29,7 +31,7 @@ t['mu_bv_err'] = [bvmu[c][1] if c in bvmu else np.nan for c in t['cluster']]
 OUTL = ['NGC288','NGC362','NGC1851','NGC2808','NGC6205','NGC6715']
 fig,axes = plt.subplots(1,4,figsize=(13,3.4))
 spec = [('distmod','mu0_h',r'$\Delta\mu_0$ (fit $-$ Harris)','Harris (2010) $\mu_0$'),
-        ('distmod','mu_bv',r'$\Delta\mu_0$ (fit $-$ BV21)','Baumgardt \\& Vasiliev (2021) $\mu_0$'),
+        ('distmod','mu_bv',r'$\Delta\mu_0$ (fit $-$ BV21)','Baumgardt & Vasiliev (2021) $\mu_0$'),
         ('ext','av_h',r'$\Delta A_V$ (fit $-$ Harris)','Harris (2010) $A_V=3.1\,E(B-V)$'),
         ('metal','harris_feh',r'[M/H]$_{\rm fit}-$[Fe/H]','Harris (2010) [Fe/H]')]
 sty = {'cmd2':dict(marker='o',mfc='none',color='#1b6ca8',label=r'$G,G_{\rm RP}$'),
@@ -61,6 +63,11 @@ if os.path.exists(ridgefile):
             s1 = rt[(rt['cluster']==cl)&(rt['fit']=='fixed')]
             s1 = s1[np.argsort(s1['mg'])]
             d = 1000*(s1[c+'_obs']-s1[c+'_mod'])
+            # drop bins that jump from their neighbors (red HB stars caught in RGB bins)
+            if len(d) > 2:
+                nb = np.array([np.median(d[max(k-2, 0):k+3]) for k in range(len(d))])
+                ok = np.abs(d-nb) < 30
+                s1, d = s1[ok], d[ok]
             if cl in OUTL:
                 ax.plot(d,s1['mg'],'-',lw=1.3,label=cl.replace('NGC','NGC '))
             else:
