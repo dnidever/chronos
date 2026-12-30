@@ -1,0 +1,66 @@
+# Overnight report, 2026-12-30
+
+Everything below ran on Tempest (`unsafe` partition), about 30 core-hours in all.
+Code is on the local branch `overnight-2026-12-30` (not pushed). The paper changes are pushed to Overleaf.
+
+## 1. Why six globular clusters are 0.14–0.22 mag too far
+
+The outliers against Baumgardt & Vasiliev (2021) are NGC 288, 362, 1851, 2808, 6205 (M13) and 6715 (M54).
+They are fitted with distances 0.14–0.22 mag too large and [M/H] too low (M13: −2.19 vs Harris −1.54).
+
+| Test | Result |
+|---|---|
+| **Blending.** C* (corrected BP/RP excess, Riello+2021) rebuilt from G/BP/RP. | Between 1 and 2 rh, 88–100% of the stars in the dense outliers are >3σ blended (median 13–36σ); clean only beyond ~3 rh. A 3σ C* cut, r>3 rh, or r>2 rh plus the C* cut each change the outliers by ≤0.07 mag. **Not the cause.** |
+| **Faint limit** (19.0, 18.5). | NGC 288/362/1851/2808 unchanged. M13 improves (+0.20 → +0.08). M54 becomes unstable (turnoff past the limit; it sits on the Sgr nucleus). |
+| **Distance fixed at BV21.** | ΔlnL = 250–670 worse for five outliers (56 for M54): the data strongly prefer the larger distance. |
+| **Isochrone interpolation.** Each grid node rebuilt from its neighbors, at twice the real spacing. | MS and RGB colors within 0.005 mag, turnoff within ~0.04 mag in G. Between real nodes the error is a few mmag. **Not the cause.** |
+| **Ridge lines at the BV21 distance.** | The fits get sensible [M/H] (M13 −1.32 = [Fe/H] + 0.2 α-correction), but the observed MS below the turnoff is bluer than PARSEC. The offset grows to −10 to −45 mmag in G−RP at M_G = 4–5 in most clusters, and the outliers are at the large end. The free fit absorbs this with lower [M/H] plus a larger distance. |
+| **Metallicity pattern.** | NGC 288, 362, 1851 and 2808 all have [Fe/H] between −1.24 and −1.15. NGC 5904 and 6723 (−1.27, −1.12) are offset by +0.07 to +0.08. The most metal-poor clusters and 47 Tuc are near 0. |
+
+**Conclusion:** a PARSEC v1.2S main-sequence color problem, strongest near [Fe/H] ≈ −1.2. It is not a problem with the method or the data selection.
+
+**Suggested next step (needs your OK, because it's a download):** fit the same clusters with MIST and/or BaSTI-IAC isochrones in Gaia EDR3 bands. BaSTI also has α-enhanced grids. We only have MIST in DECam bands.
+
+## 2. Optimizer fix
+
+- The fixed-distance test found two fits where the free solution was worse than the fixed one: NGC 4590 (gaia3) and NGC 6254 (cmd2). The optimizer had stopped short at the edge of the metallicity grid, because points outside the grid returned 1e30.
+- **Fix** (`magfit.fit`):
+  - out-of-bounds points are evaluated at the clipped point plus a smooth penalty;
+  - the two best distinct starts are polished;
+  - a final restart catches a collapsed simplex.
+- **Results:**
+  - NGC 4590 gains +22 in lnL and NGC 6254 +8.3. Every other GC fit is within ±0.6 in lnL.
+  - The 700-case synthetic suite gives identical bias, scatter and pulls, with 26% less CPU (15.8 vs 21.4 core-h).
+  - GC statistics are unchanged: gaia3 fit − BV21 = +0.031 (0.069), cmd2 +0.138 (0.098).
+
+## 3. Code
+
+- `MagLikelihood` gives clear errors for empty or mismatched input. Before, a cluster with no stars beyond 3 rh crashed with an IndexError.
+- `tests/test_core.py`:
+  - 8 fast tests, including the Sherman–Morrison term against a brute-force full covariance (agrees to 1e-8);
+  - 1 slow end-to-end fit (`pytest -m slow`, ~9 min).
+  - All 9 pass. `setup.cfg` now points pytest at `tests/`; it used to point at a template's doctests.
+- `CHANGES.rst`: 1.1.0 (unreleased). The version number is still 1.0.17, for you to bump at release.
+- `chronos.py`: fixed an invalid-escape warning.
+- Validation:
+  - `gc/run_gc.py`: new options `CHRONOS_CSTAR`, `CHRONOS_RMIN`, `CHRONOS_FIXMU=bv21`, `CHRONOS_BANDSETS`;
+  - new scripts `gc/compare_tests.py`, `gc/diag_ridge.py` and `interp/leave_one_out.py`;
+  - new figures `fig_gc_compare` and `fig_gc_ridge`.
+
+## 4. Paper (pushed to Overleaf)
+
+- **Introduction:** real citations replace the placeholder: Tolstoy & Saha, Dolphin, von Hippel, Naylor & Jeffries, Hernandez & Valls-Gabaud, Monteiro, Perren, Jørgensen & Lindegren, Gaia/Babusiaux, Bossini and Cantat-Gaudin. The BibTeX came from the DOIs (doi.org).
+- **Method:** PARSEC v1.2S details (CMD service, Reimers η = 0.2, Kroupa IMF) replace the placeholder.
+- **Acknowledgments:**
+  - Tempest acknowledgment, the standard Gaia acknowledgment, and the Harris and BV21 catalogs;
+  - software citations for Astropy, NumPy, SciPy, emcee and Matplotlib;
+  - **funding is left as a TODO** (you know the grants).
+- **GC section:**
+  - the comparison figure now shows Δμ against both Harris and BV21, with the outliers marked;
+  - numbers refreshed from the final runs;
+  - a new subsection, "The outliers", with the tests above and a new ridge-line figure;
+  - a summary sentence.
+- Compiles with no warnings or undefined citations.
+
+## Core-hours tonight
+GC test arrays ≈ 8, optimizer GC reruns ≈ 3, synthetic rerun 15.8, ridges and interpolation < 1, tests 0.3, figures < 0.5 → ≈ 29 core-h.
