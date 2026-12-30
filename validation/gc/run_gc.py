@@ -9,7 +9,8 @@ CHRONOS_RMIN (inner radius in half-light radii, default 1),
 CHRONOS_CSTAR (keep stars with |C*| < CSTAR sigma_C*, the corrected BP/RP
 flux excess of Riello et al. 2021; default 0 = no cut),
 CHRONOS_FIXMU=bv21 (fix the distance modulus at Baumgardt & Vasiliev 2021),
-CHRONOS_BANDSETS (comma-separated subset of cmd2,gaia3; default both).
+CHRONOS_BANDSETS (comma-separated subset of cmd2,gaia3; default both),
+CHRONOS_GRID (isochrone grid FITS file; default the packaged PARSEC grid).
 For each cluster: stars with finite G/BP/RP outside one half-light radius
 (BP/RP are blended in the cores), 13.5<=G<=19.5, at most 8000 stars, fitted
 with (G,RP) [one CMD] and (G,BP,RP).  Writes OUTDIR/<cluster>_<bands>.fits
@@ -88,7 +89,8 @@ os.makedirs(outdir,exist_ok=True)
 here = os.path.dirname(os.path.abspath(__file__))
 harris = Table.read(os.path.join(here,'harris_mwgc.fits'),1)
 hid = np.char.upper(np.char.replace(np.char.strip(np.asarray(harris['ID']).astype(str)),' ','')).astype(str)
-grid = isochrone.load()
+GRIDFILE = os.environ.get('CHRONOS_GRID') or None
+grid = isochrone.load(GRIDFILE)
 la = np.log10(grid.ages)
 GMIN,NMAX = 13.5,8000
 GMAX = float(os.environ.get('CHRONOS_GMAX','19.5'))
@@ -152,6 +154,7 @@ for cl in clusters:
             out['gmax'] = GMAX; out['binmodel'] = BINARIES; out['maxlabel'] = MAXLABEL; out['diffred'] = DIFFRED
             out['rmin'] = RMIN; out['cstar'] = CSTAR; out['ncstar_cut'] = ncstar; out['fixmu'] = FIXMU or 'none'
             out['mu_bv21'] = BV21.get(cl,np.nan)
+            out['grid'] = os.path.basename(GRIDFILE) if GRIDFILE else 'parsec'
             out['cluster'] = cl; out['bandset'] = bs; out['nused'] = len(sub); out['rh_arcmin'] = rh
             out['harris_feh'] = h['FEH']; out['harris_ebv'] = h['EBV']; out['harris_dmodv'] = h['DMOD']
             out['harris_rsun'] = h['RSUN']; out['time'] = time.time()-t0
