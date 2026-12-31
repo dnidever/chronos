@@ -28,6 +28,8 @@ New
   ``metal2_offset``): e.g., helium-enhanced isochrones with the same age,
   metallicity, extinction and distance, with the intrinsic fraction of the
   second population fitted (output column ``f2``).
+- Gaussian priors on any parameter (``priors={'metal': (-1.2, 0.1)}``),
+  used in the optimization, the Hessian and emcee.
 - ``chronos.magfit.simulate_cluster`` for tests (IMF sampling, binaries,
   field stars, differential reddening).
 - ``chronos.isochrone.FastInterp``: precomputed isochrone interpolation,

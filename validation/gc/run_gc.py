@@ -108,6 +108,8 @@ FIXMU = os.environ.get('CHRONOS_FIXMU','')
 # Fixed metallicity: [M/H] = Harris [Fe/H] + CHRONOS_FIXMH (e.g. 0.25 for the
 # alpha-enhancement correction); empty = free
 FIXMH = os.environ.get('CHRONOS_FIXMH','')
+# Gaussian [M/H] prior "offset,sigma": mean Harris [Fe/H] + offset; empty = none
+PRIORMH = os.environ.get('CHRONOS_PRIORMH','')
 BV21 = read_bv21(os.path.join(here,'bv21_distances.txt'))
 BANDSETS = {'cmd2':(['GMAG','RP'],['GERR','RPERR'],['GAIAEDR3_GMAG','GAIAEDR3_GRPMAG']),
             'gaia3':(['GMAG','BP','RP'],['GERR','BPERR','RPERR'],['GAIAEDR3_GMAG','GAIAEDR3_GBPMAG','GAIAEDR3_GRPMAG'])}
@@ -157,14 +159,20 @@ for cl in clusters:
             if FIXMH!='':
                 fixed = dict(fixed or {})
                 fixed['metal'] = float(np.clip(h['FEH']+float(FIXMH),grid.minmetal+1e-3,grid.maxmetal-1e-3))
+            priors = None
+            if PRIORMH:
+                off,sig = (float(x) for x in PRIORMH.split(':'))
+                priors = {'metal':(h['FEH']+off,sig)}
             out,like = magfit.fit(data,iso,grid,iso,caterrnames=[i+'_ERR' for i in iso],sigsys=0.01,
                                   maglim=maglim,brightlim=brightlim,fixed=fixed,
                                   logages=la[la>=9.5],avs=[a for a in [0,0.1,0.25,0.5,0.75,1.0,1.5,2.0,2.5,3.0,4.0,5.0] if a<=AVMAX],
                                   mus=np.arange(10.0,18.01,0.5),binaries=BINARIES,maxlabel=MAXLABEL,diffred=DIFFRED,
-                                  grid2=grid2,metal2_offset=DMH2)
+                                  grid2=grid2,metal2_offset=DMH2,
+                                  priors=priors)
             out['gmax'] = GMAX; out['binmodel'] = BINARIES; out['maxlabel'] = MAXLABEL; out['diffred'] = DIFFRED
             out['rmin'] = RMIN; out['cstar'] = CSTAR; out['ncstar_cut'] = ncstar; out['fixmu'] = FIXMU or 'none'
             out['fixmh'] = FIXMH or 'none'
+            out['priormh'] = PRIORMH or 'none'
             out['mu_bv21'] = BV21.get(cl,np.nan)
             out['grid'] = os.path.basename(GRIDFILE) if GRIDFILE else 'parsec'
             out['grid2'] = os.path.basename(GRID2FILE) if GRID2FILE else 'none'

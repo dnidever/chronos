@@ -85,6 +85,7 @@ These keywords of :func:`chronos.magfit.fit` can also be passed to
 ``maglim``         faint limit per band
 ``brightlim``      bright limit per band
 ``fixed``          fixed parameters, e.g. ``{'distmod': 14.4, 'av': 0.1}``
+``priors``         Gaussian priors, e.g. ``{'metal': (-1.2, 0.1)}``
 ``binaries``       fit unresolved binaries (default False)
 ``diffred``        fit differential reddening (default False)
 ``grid2``          grid of a second population (default None)

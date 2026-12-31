@@ -70,6 +70,70 @@ def parse_fixed(fixed):
     return out
 
 
+def parse_priors(priors):
+    """
+    Turn a dictionary of Gaussian priors into {index: (mean, sigma)} in the
+    internal parameter vector [logage, metal, ext, distmod, dav].
+
+    Parameters
+    ----------
+    priors : dict or None
+       {name: (mean, sigma)} with the same names and units as parse_fixed
+       (e.g., ``{'metal': (-1.2, 0.1)}`` or ``{'distance': (8.9, 0.1)}``,
+       distance in kpc).  Priors given in years (age) or kpc (distance) are
+       converted to log age and distance modulus to first order.
+
+    Returns
+    -------
+    pri : dict
+       {parameter index: (mean, sigma)} in internal units; empty if priors
+       is None.
+
+    Raises
+    ------
+    ValueError
+       If a name is not recognized or a sigma is not positive.
+
+    Examples
+    --------
+    >>> parse_priors({'metal': (-1.2, 0.1)})
+    {1: (-1.2, 0.1)}
+    """
+    out = {}
+    if not priors:
+        return out
+    for n,(m,s) in priors.items():
+        if not s>0:
+            raise ValueError('Prior sigma must be positive for '+n)
+        (i,mi), = parse_fixed({n:m}).items()
+        k = n.lower()
+        if k=='age':
+            s = s/(m*np.log(10))
+        elif k in ('distance','dist'):
+            s = 5/np.log(10)*s/m
+        out[i] = (mi,float(s))
+    return out
+
+
+def lnprior(p,pri):
+    """
+    Log of the Gaussian priors (up to a constant).
+
+    Parameters
+    ----------
+    p : array-like
+       Full parameter vector [logage, metal, ext, distmod, dav].
+    pri : dict
+       Output of parse_priors.
+
+    Returns
+    -------
+    lnp : float
+       Sum of -0.5*((p[i]-mean)/sigma)**2 over the priors (0 if none).
+    """
+    return -0.5*sum(((p[i]-m)/s)**2 for i,(m,s) in pri.items())
+
+
 def _full(theta,free,fixvals):
     """
     Build the full internal parameter vector from the free parameters.
@@ -136,7 +200,7 @@ def numerical_hessian(f,x,steps):
 def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brightlim=None,limwidth=0.05,
         initpar=None,fixed=None,logages=None,metals=None,avs=None,mus=None,
         dmag=0.02,knn=64,nstart=6,coarse_like=True,binaries=False,maxlabel=7,diffred=False,mcmc=False,nwalkers=32,nsteps=2000,burn=None,
-        grid2=None,metal2_offset=0.0,verbose=False):
+        grid2=None,metal2_offset=0.0,priors=None,verbose=False):
     """
     Fit an isochrone to multi-band photometry in magnitude space.
 
@@ -183,6 +247,12 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
        first grid only.  Default None.
     metal2_offset : float, optional
        [M/H] of the second population minus the first's (dex).  Default 0.
+    priors : dict, optional
+       Gaussian priors, {name: (mean, sigma)} with the names of
+       ``fixed`` (e.g., ``{'metal': (-1.2, 0.1)}`` for a spectroscopic
+       metallicity).  They are added to the log likelihood in the
+       optimization, the Hessian and emcee; the output 'lnlike' is the
+       likelihood alone and 'lnprior' the prior term.  Default None.
     nstart : int, optional
        Number of coarse-scan starting points refined (split between the two
        scans).  Default 6.
@@ -207,6 +277,7 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
                             metal2_offset=metal2_offset)
 
     fixvals = parse_fixed(fixed)
+    pri = parse_priors(priors)
     if not diffred:
         fixvals[4] = 0.0
     free = np.array([i for i in range(5) if i not in fixvals])
@@ -267,10 +338,11 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
         """
         theta = np.asarray(theta,float)
         tc = np.clip(theta,lo_b,hi_b)
-        ll = like.lnlike(lp(_full(tc,free,fixvals)))
+        pfull = _full(tc,free,fixvals)
+        ll = like.lnlike(lp(pfull))
         if not np.isfinite(ll):
             return 1e30
-        return -ll+1e3*np.sum(((theta-tc)/pscale)**2)
+        return -ll-lnprior(pfull,pri)+1e3*np.sum(((theta-tc)/pscale)**2)
 
     def simplex_for(x0,scale):
         """Initial Nelder-Mead simplex around x0 with steps scale.  Steps go
@@ -331,7 +403,8 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
     perr = np.full(5,np.nan)
     cov = None
     if mcmc:
-        samples,lnp = run_mcmc(like,best,free,fixvals,nwalkers=nwalkers,nsteps=nsteps,burn=burn,verbose=verbose)
+        samples,lnp = run_mcmc(like,best,free,fixvals,nwalkers=nwalkers,nsteps=nsteps,burn=burn,verbose=verbose,
+                               priors=pri)
         med = np.median(samples,axis=0)
         lo,hi = np.percentile(samples,[16,84],axis=0)
         perr[free] = 0.5*(hi-lo)
@@ -359,6 +432,7 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
     out['f2'] = like.f2 if grid2 is not None else np.nan
     out['nmember'] = fc*len(phot)
     out['lnlike'] = lnlmax
+    out['lnprior'] = lnprior(best,pri)
     out['nstars'] = len(phot)
     out['nstart'] = nstartused
     if mcmc:
@@ -475,7 +549,7 @@ def _nudge_inside(x,free,grid,eps=1e-4):
     return np.clip(np.array(x,float),lo,hi)
 
 
-def run_mcmc(like,best,free,fixvals,nwalkers=32,nsteps=2000,burn=None,verbose=False):
+def run_mcmc(like,best,free,fixvals,nwalkers=32,nsteps=2000,burn=None,verbose=False,priors=None):
     """
     Sample the posterior with emcee.
 
@@ -500,6 +574,9 @@ def run_mcmc(like,best,free,fixvals,nwalkers=32,nsteps=2000,burn=None,verbose=Fa
        Steps discarded as burn-in.  Default nsteps//2.
     verbose : bool, optional
        Show a progress bar and the autocorrelation times.  Default False.
+    priors : dict, optional
+       Gaussian priors from parse_priors, added to the log likelihood.
+       Default None (flat priors).
 
     Returns
     -------
@@ -512,10 +589,12 @@ def run_mcmc(like,best,free,fixvals,nwalkers=32,nsteps=2000,burn=None,verbose=Fa
     ndim = len(free)
     nwalkers = max(nwalkers,2*ndim+2)
     def lnprob(theta):
-        """Log posterior of the free parameters (flat priors)."""
+        """Log posterior of the free parameters (flat priors plus any
+        Gaussian priors)."""
         p = _full(theta,free,fixvals)
         ll = like.lnlike(p if like.diffred else p[:4])
-        return ll if np.isfinite(ll) else -np.inf
+        return ll+lnprior(p,pri) if np.isfinite(ll) else -np.inf
+    pri = priors or {}
     scale = np.array([0.02,0.02,0.01,0.01,0.01])[free]
     p0 = best[free]+scale*np.random.randn(nwalkers,ndim)
     p0 = np.array([_nudge_inside(p,free,like.grid) for p in p0])

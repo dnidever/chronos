@@ -208,3 +208,16 @@ def test_twopop_fraction_recovered():
     fc, fb = like.profile_fc_fb()
     assert abs(fb-f2) < 0.05
     assert fc > 0.99
+
+
+def test_parse_priors_units():
+    """Priors map to internal indices; kpc and years convert to first order."""
+    pri = magfit.parse_priors({'metal': (-1.2, 0.1), 'distance': (10.0, 0.1), 'age': (1e10, 1e9)})
+    assert pri[1] == pytest.approx((-1.2, 0.1))
+    assert pri[3][0] == pytest.approx(15.0)
+    assert pri[3][1] == pytest.approx(5/np.log(10)*0.01)
+    assert pri[0] == pytest.approx((10.0, 0.1/np.log(10)))
+    assert magfit.lnprior(np.array([10.0, -1.0, 0, 15.0, 0]), {1: (-1.2, 0.1)}) == pytest.approx(-2.0)
+    assert magfit.parse_priors(None) == {}
+    with pytest.raises(ValueError):
+        magfit.parse_priors({'metal': (-1.2, 0.0)})
