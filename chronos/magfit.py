@@ -136,7 +136,7 @@ def numerical_hessian(f,x,steps):
 def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brightlim=None,limwidth=0.05,
         initpar=None,fixed=None,logages=None,metals=None,avs=None,mus=None,
         dmag=0.02,knn=64,nstart=6,coarse_like=True,binaries=False,maxlabel=7,diffred=False,mcmc=False,nwalkers=32,nsteps=2000,burn=None,
-        verbose=False):
+        grid2=None,metal2_offset=0.0,verbose=False):
     """
     Fit an isochrone to multi-band photometry in magnitude space.
 
@@ -176,6 +176,13 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
        Last evolutionary phase in the model: 7 (default) through the early
        AGB, 3 for the MS, SGB and RGB only (e.g., when the models' horizontal
        branch does not match the cluster's).
+    grid2 : IsoGrid, optional
+       Grid for a second population with the same age, metallicity, A_V and
+       distance (e.g., helium-enhanced isochrones); its fraction is fitted
+       and returned as 'f2' (see MagLikelihood).  The coarse scans use the
+       first grid only.  Default None.
+    metal2_offset : float, optional
+       [M/H] of the second population minus the first's (dex).  Default 0.
     nstart : int, optional
        Number of coarse-scan starting points refined (split between the two
        scans).  Default 6.
@@ -196,7 +203,8 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
         print('Using %d of %d stars, bands: %s' % (len(phot),len(cat),', '.join(catnames)))
     like = lk.MagLikelihood(phot,err,grid,isonames,maglim=maglim,brightlim=brightlim,
                             limwidth=limwidth,dmag=dmag,knn=knn,binaries=binaries,maxlabel=maxlabel,
-                            diffred=diffred)
+                            diffred=diffred,grid2=grid2,
+                            metal2_offset=metal2_offset)
 
     fixvals = parse_fixed(fixed)
     if not diffred:
@@ -242,7 +250,10 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
             start[i] = v
         starts = [start]
 
-    lo_b,hi_b = _bounds(free,grid)
+    # parameter box: with a second population, the age and metallicity
+    # range common to both grids
+    bgrid = grid if grid2 is None else _CommonRange(grid,grid2,metal2_offset)
+    lo_b,hi_b = _bounds(free,bgrid)
     pscale = np.array([0.1,0.15,0.05,0.1,0.05])[free]
 
     def nll(theta):
@@ -264,17 +275,17 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
     def simplex_for(x0,scale):
         """Initial Nelder-Mead simplex around x0 with steps scale.  Steps go
         inward at the grid edges so no vertex is clipped onto another."""
-        lo,hi = _bounds(free,grid)
+        lo,hi = _bounds(free,bgrid)
         verts = [x0]
         for i in range(len(x0)):
             v = x0.copy()
             v[i] = x0[i]+scale[i] if x0[i]+scale[i]<=hi[i] else x0[i]-scale[i]
             verts.append(v)
-        return np.array([_nudge_inside(v,free,grid) for v in verts])
+        return np.array([_nudge_inside(v,free,bgrid) for v in verts])
 
     def nelder_mead(x0,scale,xatol,fatol):
         """Run Nelder-Mead on nll from x0 (moved inside the bounds)."""
-        x0 = _nudge_inside(np.asarray(x0,float),free,grid)
+        x0 = _nudge_inside(np.asarray(x0,float),free,bgrid)
         return scipy.optimize.minimize(nll,x0,method='Nelder-Mead',
                                        options={'initial_simplex':simplex_for(x0,scale),'xatol':xatol,
                                                 'fatol':fatol,'maxiter':2000,'maxfev':4000})
@@ -345,6 +356,7 @@ def fit(cat,catnames,grid,isonames,caterrnames=None,sigsys=0.01,maglim=None,brig
     out['distance'] = 10**((out['distmod']+5)/5)/1e3
     out['fcluster'] = fc
     out['fbinary'] = like.fbinary if binaries else np.nan
+    out['f2'] = like.f2 if grid2 is not None else np.nan
     out['nmember'] = fc*len(phot)
     out['lnlike'] = lnlmax
     out['nstars'] = len(phot)
@@ -386,6 +398,33 @@ def _best_cells(score,grids,n):
         k,l = np.unravel_index(np.argmin(cell[i,j]),score.shape[2:])
         out.append([grids[0][i],grids[1][j],grids[2][k],grids[3][l]])
     return out
+
+
+class _CommonRange:
+    """
+    Age and metallicity range shared by two grids, for the parameter bounds
+    of a two-population fit.
+
+    Parameters
+    ----------
+    grid, grid2 : IsoGrid
+       Grids of the first and second populations.
+    metal2_offset : float
+       [M/H] of the second population minus the first's (dex).
+
+    Attributes
+    ----------
+    minage, maxage : float
+       Common age range (years).
+    minmetal, maxmetal : float
+       Common range of the first population's [M/H] (dex).
+    """
+
+    def __init__(self,grid,grid2,metal2_offset=0.0):
+        self.minage = max(grid.minage,grid2.minage)
+        self.maxage = min(grid.maxage,grid2.maxage)
+        self.minmetal = max(grid.minmetal,grid2.minmetal-metal2_offset)
+        self.maxmetal = min(grid.maxmetal,grid2.maxmetal-metal2_offset)
 
 
 def _bounds(free,grid,eps=1e-4):

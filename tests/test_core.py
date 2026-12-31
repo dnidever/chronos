@@ -170,3 +170,41 @@ def test_fit_recovers_simulated_cluster():
                            maglim=[19.5, np.inf, np.inf])
     for p, v in zip(['logage', 'metal', 'ext', 'distmod'], truth):
         assert abs(out[p][0]-v) < max(5*out[p+'err'][0], 0.02), p
+
+
+def test_twopop_rejects_binaries():
+    """A second population cannot be combined with the binary model."""
+    with pytest.raises(ValueError):
+        lk.MagLikelihood(np.zeros((5, 2)), np.ones((5, 2))*0.1, None, ['A', 'B'],
+                         extdict={'A': 1, 'B': 1}, binaries=True, grid2=object())
+
+
+def test_twopop_fraction_recovered():
+    """
+    The profiled second-population fraction matches the input.
+
+    Two toy populations differ by 0.08 mag in one band (like a bluer,
+    helium-rich main sequence); 30% of the stars come from the second.
+    The fraction found by profile_fc_fb, with the cluster fraction set by
+    EM inside it, should be close to 0.3.
+    """
+    rng = np.random.default_rng(5)
+    iso = toy_isochrone()
+    iso = iso[iso['LABEL'] == 1]                   # main sequence only
+    dphot, dwt, dlab = lk.dense_isochrone(iso, ['A', 'B'], dmag=0.005)
+    dphot2 = dphot.copy()
+    dphot2[:, 1] += 0.08
+    n, f2 = 4000, 0.3
+    p = dwt/dwt.sum()
+    i1 = rng.choice(len(dphot), int(n*(1-f2)), p=p)
+    i2 = rng.choice(len(dphot), int(n*f2), p=p)
+    err = np.full((n, 2), 0.01)
+    phot = np.vstack([dphot[i1], dphot2[i2]]) + rng.normal(0, 0.01, (n, 2))
+    like = bare_likelihood(phot, err, [1.0, 0.5], knn=64)
+    like._lns = like._component(dphot, dwt, dwt.sum())
+    like._lnb = like._component(dphot2, dwt, dwt.sum())
+    like._As = like._Ab = 1.0
+    like.lnbg = -10.0                              # negligible field
+    fc, fb = like.profile_fc_fb()
+    assert abs(fb-f2) < 0.05
+    assert fc > 0.99

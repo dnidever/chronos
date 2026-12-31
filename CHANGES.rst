@@ -24,6 +24,10 @@ New
 - ``chronos.magfit.fit``: two coarse scans (nearest-neighbor and likelihood),
   multi-start Nelder-Mead, uncertainties from the Hessian or from emcee.
   Any parameter can be fixed (``fixed={'distmod': 14.5}`` and so on).
+- Optional second stellar population (``grid2=...``, with
+  ``metal2_offset``): e.g., helium-enhanced isochrones with the same age,
+  metallicity, extinction and distance, with the intrinsic fraction of the
+  second population fitted (output column ``f2``).
 - ``chronos.magfit.simulate_cluster`` for tests (IMF sampling, binaries,
   field stars, differential reddening).
 - ``chronos.isochrone.FastInterp``: precomputed isochrone interpolation,
@@ -34,7 +38,8 @@ New
 - Unit tests in ``tests/`` (``pytest``; ``pytest -m slow`` also fits a
   simulated cluster with the real grid).
 - Validation suites in ``validation/`` (simulated clusters, model mismatch,
-  Gaia EDR3 globular clusters).
+  Gaia EDR3 globular clusters), and ``validation/models/convert_models.py``
+  to convert BaSTI-IAC and MIST isochrones to the Chronos grid format.
 - New documentation and logo.
 
 Fixed

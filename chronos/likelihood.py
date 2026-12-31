@@ -327,11 +327,23 @@ class MagLikelihood:
        sigma(A_V).  It adds sigma^2 R R^T to each star's covariance (a
        rank-one term along the reddening vector, handled in closed form).
        Default False.
+    grid2 : IsoGrid, optional
+       Grid for a second stellar population (e.g., helium-enhanced
+       isochrones) with the same age, metallicity, A_V and distance as the
+       first.  Its intrinsic number fraction f2 is fitted alongside the
+       cluster fraction, the same way as the binary fraction.  It cannot be
+       combined with binaries=True.  Default None (one population).
+    metal2_offset : float, optional
+       [M/H] of the second population minus that of the first (dex), so the
+       two can share [Fe/H] when grid2's [M/H] scale differs (e.g., BaSTI
+       Y = 0.30 isochrones are about +0.03 dex in [M/H] at the same [Fe/H]
+       as Y = 0.247 ones).  Default 0.
 
     Raises
     ------
     ValueError
-       If phot and err differ in shape or there are fewer than two stars.
+       If phot and err differ in shape, there are fewer than two stars, or
+       grid2 is given together with binaries=True.
 
     Attributes
     ----------
@@ -343,6 +355,8 @@ class MagLikelihood:
        Log field density (see background_density).
     fbinary : float
        Binary fraction from the last lnlike call (binaries=True only).
+    f2 : float
+       Second-population fraction from the last lnlike call (grid2 only).
 
     Examples
     --------
@@ -352,7 +366,8 @@ class MagLikelihood:
     """
 
     def __init__(self,phot,err,grid,names,extdict=None,maglim=None,brightlim=None,limwidth=0.05,
-                 dmag=0.02,knn=64,minlabel=1,maxlabel=7,binaries=False,nq=12,diffred=False):
+                 dmag=0.02,knn=64,minlabel=1,maxlabel=7,binaries=False,nq=12,diffred=False,
+                 grid2=None,metal2_offset=0.0):
         self.phot = np.atleast_2d(np.asarray(phot,float))
         self.err = np.atleast_2d(np.asarray(err,float))
         if self.phot.shape!=self.err.shape:
@@ -360,7 +375,12 @@ class MagLikelihood:
         self.nstars,self.nbands = self.phot.shape
         if self.nstars<2:
             raise ValueError('At least two stars are needed (got %d)' % self.nstars)
+        if grid2 is not None and binaries:
+            raise ValueError('grid2 (two populations) cannot be combined with binaries=True')
         self.grid = grid
+        self.grid2 = grid2
+        self.metal2_offset = float(metal2_offset)
+        self.f2 = 0.0
         self.names = list(names)
         if extdict is None:
             extdict = grid._extdict
@@ -388,12 +408,12 @@ class MagLikelihood:
         self._cache = {}
 
     # -- model ---------------------------------------------------------------
-    def absolute_model(self,logage,metal):
+    def absolute_model(self,logage,metal,pop=1):
         """
         Dense absolute-magnitude isochrone for one age and metallicity.
 
-        Results are cached by (logage, metal), so repeated calls during a fit
-        (which only changes A_V and distance) are free.
+        Results are cached by (logage, metal, pop), so repeated calls during
+        a fit (which only changes A_V and distance) are free.
 
         Parameters
         ----------
@@ -401,6 +421,8 @@ class MagLikelihood:
            log10 of the age in years.
         metal : float
            Metallicity [M/H] (dex).
+        pop : int, optional
+           1 for the main grid (default), 2 for grid2.
 
         Returns
         -------
@@ -413,10 +435,10 @@ class MagLikelihood:
         bphot, bwt : numpy.ndarray
            Binary-sheet magnitudes and weights (only if binaries=True).
         """
-        key = (round(float(logage),6),round(float(metal),6))
+        key = (round(float(logage),6),round(float(metal),6),pop)
         if key in self._cache:
             return self._cache[key]
-        g = self.grid
+        g = self.grid2 if pop==2 else self.grid
         if self.minlabel>=g.fast.minlabel and self.maxlabel<=g.fast.maxlabel:
             # fast path: plain arrays, no Table/Isochrone objects
             cols,lab = g.fast(logage,metal,names=self.names,
@@ -583,8 +605,8 @@ class MagLikelihood:
         Returns
         -------
         ok : bool
-           True if age and metallicity are inside the grid, A_V >= 0 and the
-           optional fifth element is in its range.
+           True if age and metallicity are inside the grid (and grid2, if
+           given), A_V >= 0 and the optional fifth element is in its range.
         """
         logage,metal,av,mu = pars[:4]
         g = self.grid
@@ -594,6 +616,13 @@ class MagLikelihood:
             return False
         if av<0:
             return False
+        g2 = self.grid2
+        if g2 is not None:
+            # the second population must also be inside its own grid
+            if not (np.log10(g2.minage)<=logage<=np.log10(g2.maxage)):
+                return False
+            if not (g2.minmetal<=metal+self.metal2_offset<=g2.maxmetal):
+                return False
         if len(pars)>4:
             if self.diffred:
                 if not (0<=pars[4]<=3):
@@ -618,10 +647,23 @@ class MagLikelihood:
         lncl : numpy.ndarray, shape (N,)
            Log of the cluster density at each star, normalized over the
            observable part of the isochrone.  With binaries, it uses the
-           current self.fbinary.
+           current self.fbinary; with grid2, the current self.f2.
         """
         self._dav = float(pars[4]) if (self.diffred and len(pars)>4) else 0.0
         mphot,w,lab = self.model(pars)
+        if self.grid2 is not None:
+            # Two populations, each per unit of its intrinsic population (as
+            # for binaries), so that f2 is the intrinsic fraction of the
+            # second one.  The mixing code is shared with the binary model.
+            absphot,wt = self.absolute_model(pars[0],pars[1])[:2]
+            lns = self._component(mphot,w,np.sum(wt))
+            abs2,wt2 = self.absolute_model(pars[0],pars[1]+self.metal2_offset,pop=2)[:2]
+            m2 = abs2 + pars[3] + pars[2]*self.R
+            w2 = wt2*self.selection(m2)
+            lnb = self._component(m2,w2,np.sum(wt2))
+            self._lns,self._lnb = lns,lnb
+            self._As,self._Ab = np.sum(w)/np.sum(wt),np.sum(w2)/np.sum(wt2)
+            return self._mix(self.f2)
         if not self.binaries:
             return self._component(mphot,w)
         # Binaries: components per unit intrinsic population, so that fbinary
@@ -637,7 +679,8 @@ class MagLikelihood:
 
     def _mix(self,fb):
         """
-        Log cluster density for a given intrinsic binary fraction.
+        Log cluster density for a given intrinsic binary fraction (or, with
+        grid2, second-population fraction).
 
         Parameters
         ----------
@@ -682,9 +725,12 @@ class MagLikelihood:
         if fc is None and len(pars)>4 and not self.diffred:
             fc = pars[4]
         lncl = self.lnlike_stars(pars)
-        if self.binaries:
+        if self.binaries or self.grid2 is not None:
             fcp,fb = self.profile_fc_fb()
-            self.fbinary = fb
+            if self.binaries:
+                self.fbinary = fb
+            else:
+                self.f2 = fb
             lncl = self._mix(fb)
             if fc is None:
                 fc = fcp
@@ -727,7 +773,8 @@ class MagLikelihood:
 
     def profile_fc_fb(self):
         """
-        Maximum-likelihood cluster and intrinsic binary fractions.
+        Maximum-likelihood cluster and intrinsic binary fractions (or, with
+        grid2, the second-population fraction in place of the binary one).
 
         A bounded one-dimensional search in fb, with the cluster fraction set
         by EM at each trial.  Uses the components stored by the last
@@ -767,8 +814,8 @@ class MagLikelihood:
         pmem : numpy.ndarray, shape (N,)
            f_c p_cl / [f_c p_cl + (1-f_c) p_field] for each star.
         """
-        if self.binaries:
-            ll,fcp = self.lnlike(pars,return_fc=True)   # sets fbinary
+        if self.binaries or self.grid2 is not None:
+            ll,fcp = self.lnlike(pars,return_fc=True)   # sets fbinary or f2
             fc = fcp if fc is None else fc
         lncl = self.lnlike_stars(pars)
         if fc is None:

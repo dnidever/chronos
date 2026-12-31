@@ -110,7 +110,7 @@ BV21 average several independent methods. Their Table 2 (arXiv:2105.09526) gives
 
 - The excess appears with every method, including the geometric ones that use no stellar models (parallaxes and kinematic distances). BaSTI α and MIST v2.5 give the same picture (+0.13 to +0.28).
 - Parallaxes alone are too noisy to settle it (only 3 of the six have one; NGC 288 +0.50 ± 0.19, NGC 6205 −0.15 ± 0.19), but the HST kinematic distances give +0.14 ± 0.03 on their own.
-- **Conclusion:** the BV21 distances are not the cause. The six clusters really are closer than the isochrone fits say, in every grid: their stars are bluer or brighter than single-population models at their metallicity. The six (NGC 288, 362, 1851, 2808, 6205, 6715) are all at [Fe/H] −1.1 to −1.5 and include known multiple-population clusters (NGC 2808 helium spread, NGC 1851 split SGB, NGC 6715 the Sgr nucleus); a helium spread or other multiple-population effect is the remaining explanation.
+- **Conclusion:** the BV21 distances are not the cause. The six clusters really are closer than the isochrone fits say, in every grid: their stars are bluer or brighter than single-population models at their metallicity. The six (NGC 288, 362, 1851, 2808, 6205, 6715) are at [Fe/H] −1.15 to −1.58 (Harris) and include known multiple-population clusters (NGC 2808 helium spread, NGC 1851 split SGB, NGC 6715 the Sgr nucleus); a helium spread or other multiple-population effect is the remaining explanation.
 
 ## Core-hours tonight
 GC test arrays ≈ 8, optimizer GC reruns ≈ 3, synthetic rerun 15.8, ridges and interpolation < 1, tests 0.3, figures < 0.5 → ≈ 29 core-h.

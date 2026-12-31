@@ -90,7 +90,11 @@ here = os.path.dirname(os.path.abspath(__file__))
 harris = Table.read(os.path.join(here,'harris_mwgc.fits'),1)
 hid = np.char.upper(np.char.replace(np.char.strip(np.asarray(harris['ID']).astype(str)),' ','')).astype(str)
 GRIDFILE = os.environ.get('CHRONOS_GRID') or None
+# Optional second-population grid (e.g., helium-enhanced): two-population fit
+GRID2FILE = os.environ.get('CHRONOS_GRID2') or None
+DMH2 = float(os.environ.get('CHRONOS_DMH2','0'))   # [M/H]_2 - [M/H]_1 at fixed [Fe/H]
 grid = isochrone.load(GRIDFILE)
+grid2 = isochrone.load(GRID2FILE) if GRID2FILE else None
 la = np.log10(grid.ages)
 GMIN,NMAX = 13.5,8000
 GMAX = float(os.environ.get('CHRONOS_GMAX','19.5'))
@@ -101,6 +105,9 @@ AVMAX = float(os.environ.get('CHRONOS_AVMAX','2.0'))
 RMIN = float(os.environ.get('CHRONOS_RMIN','1.0'))
 CSTAR = float(os.environ.get('CHRONOS_CSTAR','0'))
 FIXMU = os.environ.get('CHRONOS_FIXMU','')
+# Fixed metallicity: [M/H] = Harris [Fe/H] + CHRONOS_FIXMH (e.g. 0.25 for the
+# alpha-enhancement correction); empty = free
+FIXMH = os.environ.get('CHRONOS_FIXMH','')
 BV21 = read_bv21(os.path.join(here,'bv21_distances.txt'))
 BANDSETS = {'cmd2':(['GMAG','RP'],['GERR','RPERR'],['GAIAEDR3_GMAG','GAIAEDR3_GRPMAG']),
             'gaia3':(['GMAG','BP','RP'],['GERR','BPERR','RPERR'],['GAIAEDR3_GMAG','GAIAEDR3_GBPMAG','GAIAEDR3_GRPMAG'])}
@@ -147,14 +154,21 @@ for cl in clusters:
                     print(cl,'not in BV21; skipped',flush=True)
                     continue
                 fixed = {'distmod':BV21[cl]}
+            if FIXMH!='':
+                fixed = dict(fixed or {})
+                fixed['metal'] = float(np.clip(h['FEH']+float(FIXMH),grid.minmetal+1e-3,grid.maxmetal-1e-3))
             out,like = magfit.fit(data,iso,grid,iso,caterrnames=[i+'_ERR' for i in iso],sigsys=0.01,
                                   maglim=maglim,brightlim=brightlim,fixed=fixed,
                                   logages=la[la>=9.5],avs=[a for a in [0,0.1,0.25,0.5,0.75,1.0,1.5,2.0,2.5,3.0,4.0,5.0] if a<=AVMAX],
-                                  mus=np.arange(10.0,18.01,0.5),binaries=BINARIES,maxlabel=MAXLABEL,diffred=DIFFRED)
+                                  mus=np.arange(10.0,18.01,0.5),binaries=BINARIES,maxlabel=MAXLABEL,diffred=DIFFRED,
+                                  grid2=grid2,metal2_offset=DMH2)
             out['gmax'] = GMAX; out['binmodel'] = BINARIES; out['maxlabel'] = MAXLABEL; out['diffred'] = DIFFRED
             out['rmin'] = RMIN; out['cstar'] = CSTAR; out['ncstar_cut'] = ncstar; out['fixmu'] = FIXMU or 'none'
+            out['fixmh'] = FIXMH or 'none'
             out['mu_bv21'] = BV21.get(cl,np.nan)
             out['grid'] = os.path.basename(GRIDFILE) if GRIDFILE else 'parsec'
+            out['grid2'] = os.path.basename(GRID2FILE) if GRID2FILE else 'none'
+            out['dmh2'] = DMH2
             out['cluster'] = cl; out['bandset'] = bs; out['nused'] = len(sub); out['rh_arcmin'] = rh
             out['harris_feh'] = h['FEH']; out['harris_ebv'] = h['EBV']; out['harris_dmodv'] = h['DMOD']
             out['harris_rsun'] = h['RSUN']; out['time'] = time.time()-t0
