@@ -114,7 +114,7 @@ BV21 average several independent methods. Their Table 2 (arXiv:2105.09526) gives
 
 ## 8. Night of 2026-12-30/31: helium spread and metallicity
 
-**Two-population fit.** New option `grid2=` (and `metal2_offset=`) in `MagLikelihood` / `magfit.fit` / `chronos.fit`: a second population from its own grid (e.g., helium-enhanced) with the same age, [Fe/H], A_V and distance; its intrinsic fraction `f2` is profiled like the binary fraction. Fit bounds are the age/[M/H] range common to both grids. BaSTI Y=0.30 [M/H] is +0.031 dex above Y=0.247 at the same [Fe/H] (`CHRONOS_DMH2=0.031`). Unit tests added (11 pass). Docs: method.rst "Two populations".
+**Two-population fit.** New option `grid2=` (and `metal2_offset=`) in `MagLikelihood` / `magfit.fit` / `chronos.fit`: a second population from its own grid (e.g., helium-enhanced) with the same age, [Fe/H], A_V and distance; its intrinsic fraction `f2` is profiled like the binary fraction. Fit bounds are the age/[M/H] range common to both grids. BaSTI Y=0.30 [M/H] is +0.031 dex above Y=0.247 at the same [Fe/H] (`CHRONOS_DMH2=0.031`). Unit tests added (the 10 fast tests pass; the slow one was not rerun). Docs: method.rst "Two populations".
 
 **Synthetic test** (`validation/gc/test_twopop.py`, results `twopop_synth.txt`): 3000 members, Y=0.247/0.300 mixed with f2 = 0, 0.5, 1.
 - A full ΔY=0.05 changes the one-population distance by < 0.01 mag (−0.006 with the HB; 0.000 relative to f2=0 without it). It moves log age by +0.04 and [M/H] by −0.03 to −0.07 instead.
