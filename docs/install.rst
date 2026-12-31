@@ -5,7 +5,14 @@ Installation
 Installing Chronos
 ==================
 
-Install it from source from GitHub:
+Chronos is on PyPI under the name ``thechronos`` (the name ``chronos`` belongs
+to an unrelated project); the package is still imported as ``chronos``:
+
+.. code-block:: bash
+
+    pip install thechronos
+
+To get the latest development version, install it from GitHub:
 
 .. code-block:: bash
 

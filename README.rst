@@ -1,5 +1,5 @@
 
-.. image:: docs/_static/logo/chronos_clockmark.png
+.. image:: https://raw.githubusercontent.com/dnidever/chronos/main/docs/_static/logo/chronos_clockmark.png
    :alt: Chronos
    :width: 480
 
@@ -16,7 +16,11 @@ Authors
 Installation
 ------------
 
-To install the latest version::
+Chronos is on PyPI as ``thechronos`` (it is imported as ``chronos``)::
+
+    pip install thechronos
+
+To install the latest development version::
 
     pip install git+https://github.com/dnidever/chronos
 

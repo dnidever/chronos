@@ -1,18 +1,14 @@
 #!/usr/bin/env python
+"""Build script for Chronos.
 
-#from distutils.core import setup
-from setuptools import setup, find_packages
+All package metadata (name, version, dependencies, package data) lives in
+``setup.cfg``.  This file only calls :func:`setuptools.setup` so that
+legacy ``python setup.py ...`` commands still work.
 
-pypiname = 'thechronos'
+The package is published on PyPI as ``thechronos`` (the name ``chronos`` is
+taken by an unrelated project); it is imported as ``chronos``.
+"""
 
-setup(name="thechronos",
-      version='1.1.0',
-      description='Automatic isochrone fitting to photometric data',
-      author='David Nidever',
-      author_email='dnidever@montana.edu',
-      url='https://github.com/dnidever/chronos',
-      packages=find_packages(exclude=["tests"]),
-#      scripts=['bin/dopfit','bin/dopjointfit','bin/doppler'],
-      requires=['numpy','astropy(>=4.0)','scipy','dlnpyutils','emcee','corner'],
-      include_package_data=True,
-)
+from setuptools import setup
+
+setup()

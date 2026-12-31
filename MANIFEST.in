@@ -2,3 +2,5 @@ include README.rst
 #include chronos/data/*
 
 prune build
+include LICENSE CHANGES.rst
+exclude chronos/data/parsec_grid_old.fits.gz

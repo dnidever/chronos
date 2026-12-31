@@ -62,3 +62,9 @@ Fixed
   starting solutions.
 - ``MagLikelihood`` raises a clear error for empty or mismatched input.
 - Read the Docs build: ``corner`` added to the docs requirements.
+- Packaging: all metadata now lives in ``setup.cfg`` (PyPI name
+  ``thechronos``), with a ``pyproject.toml`` build backend.  The missing
+  runtime dependencies (``matplotlib``, and ``pandas`` and ``dill`` needed by
+  ``dlnpyutils``) are declared, ``scipy`` is capped below 1.18 (``dlnpyutils``
+  fails to import with it), and the unused old PARSEC grid (18 MB) is left out
+  of the distribution.
