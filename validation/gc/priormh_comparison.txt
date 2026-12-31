@@ -1,0 +1,9 @@
+# PARSEC three-band fits: free [M/H] (out_opt), fixed at Harris [Fe/H]+0.25 (out_fixmh), Gaussian prior Harris [Fe/H]+0.25 +- 0.10 (out_priormh)
+== gaia3 ==
+run          N  median   scat  n>.1 |      288      362     1851     2808     6205     6715
+free        28  +0.031  0.069     8 |    +0.19    +0.16    +0.14    +0.22    +0.20    +0.17
+fixMH       28  +0.030  0.076     6 |    +0.07    +0.03    +0.22    +0.29    +0.12    -0.68
+priorMH     28  +0.046  0.072     8 |    +0.18    +0.16    +0.14    +0.22    +0.18    +0.17
+free     outliers median +0.180, others median +0.019 scat 0.055, excess +0.161 | [M/H]-[Fe/H] median +0.03 scat 0.27
+fixMH    outliers median +0.094, others median +0.005 scat 0.072, excess +0.090 | [M/H]-[Fe/H] median +0.25 scat 0.00
+priorMH  outliers median +0.175, others median +0.019 scat 0.060, excess +0.157 | [M/H]-[Fe/H] median +0.04 scat 0.27

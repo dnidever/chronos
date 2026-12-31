@@ -114,7 +114,7 @@ BV21 average several independent methods. Their Table 2 (arXiv:2105.09526) gives
 
 ## 8. Night of 2026-12-30/31: helium spread and metallicity
 
-**Two-population fit.** New option `grid2=` (and `metal2_offset=`) in `MagLikelihood` / `magfit.fit` / `chronos.fit`: a second population from its own grid (e.g., helium-enhanced) with the same age, [Fe/H], A_V and distance; its intrinsic fraction `f2` is profiled like the binary fraction. Fit bounds are the age/[M/H] range common to both grids. BaSTI Y=0.30 [M/H] is +0.031 dex above Y=0.247 at the same [Fe/H] (`CHRONOS_DMH2=0.031`). Unit tests added (the 10 fast tests pass; the slow one was not rerun). Docs: method.rst "Two populations".
+**Two-population fit.** New option `grid2=` (and `metal2_offset=`) in `MagLikelihood` / `magfit.fit` / `chronos.fit`: a second population from its own grid (e.g., helium-enhanced) with the same age, [Fe/H], A_V and distance; its intrinsic fraction `f2` is profiled like the binary fraction. Fit bounds are the age/[M/H] range common to both grids. BaSTI Y=0.30 [M/H] is +0.031 dex above Y=0.247 at the same [Fe/H] (`CHRONOS_DMH2=0.031`). Unit tests added (all 12 pass, including the slow fit). Docs: method.rst "Two populations".
 
 **Synthetic test** (`validation/gc/test_twopop.py`, results `twopop_synth.txt`): 3000 members, Y=0.247/0.300 mixed with f2 = 0, 0.5, 1.
 - A full ΔY=0.05 changes the one-population distance by < 0.01 mag (−0.006 with the HB; 0.000 relative to f2=0 without it). It moves log age by +0.04 and [M/H] by −0.03 to −0.07 instead.
@@ -124,9 +124,11 @@ BV21 average several independent methods. Their Table 2 (arXiv:2105.09526) gives
 
 **Fixed metallicity** (PARSEC, [M/H] = Harris [Fe/H] + 0.25, `fixmh_comparison.txt`): the free fits put the six 0.25 dex below Harris (others +0.08) and five at the youngest ages (log age 9.96–10.07). With [M/H] fixed: NGC 288 +0.07, 362 +0.03, 6205 +0.12 (2ΔlnL 330–1450 worse), but 1851 +0.22, 2808 +0.29, 6715 fails (−0.68). Overall median +0.030, scatter 0.076.
 
-- **Conclusion:** helium spreads are ruled out as the cause (too small an effect on distance in Gaia bands). The excess goes with low fitted metallicities; a metallicity prior fixes three of the six. NGC 1851, 2808 and 6715 (the most complex populations) stay unexplained.
+**Metallicity prior** (new `priors=` option; PARSEC, [M/H] ~ N(Harris [Fe/H] + 0.25, 0.10), `priormh_comparison.txt`): almost no change (outlier excess +0.157 vs +0.161 free; [M/H] − [Fe/H] scatter still 0.27). The prior term is ~10 in lnL against data preferences of hundreds, so the low metallicities are not a weak constraint: they are the fit's response to main sequences bluer than the models.
+
+- **Conclusion:** helium spreads are ruled out as the cause (too small an effect on distance in Gaia bands). The excess goes with low fitted metallicities, which the data strongly prefer; only fixing [M/H] at the literature value removes it, and only for NGC 288, 362 and 6205. NGC 1851, 2808 and 6715 (the most complex populations) stay unexplained. Underlying cause: their main sequences are bluer than every grid at the literature metallicity.
 - Paper updated (outlier subsection, abstract, summary, discussion) and pushed to Overleaf; it is now 12 pages.
-- Core-hours tonight: 10.4 (synthetic 6 tasks, two-pop GC 28, fixed-[M/H] GC 28, tests).
+- Core-hours tonight: about 12 (synthetic 6 tasks, two-pop GC 28, fixed-[M/H] and prior GC 28 each, tests). All 12 unit tests pass, including the slow fit.
 
 ## Core-hours tonight
 GC test arrays ≈ 8, optimizer GC reruns ≈ 3, synthetic rerun 15.8, ridges and interpolation < 1, tests 0.3, figures < 0.5 → ≈ 29 core-h.
