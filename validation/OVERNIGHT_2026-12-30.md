@@ -75,8 +75,24 @@ Downloaded (with the user's OK) to Tempest `/home/group/davidnidever/chronos/mod
 - PARSEC gives the most consistent distances. The spread of the median offset across grids is 0.17 mag: that is the model systematic.
 - The outliers move by up to 0.2 mag between grids (BaSTI α puts NGC 362, 1851, 6715 within 0.04 of BV21; not 288 or 6205), but relative to the other clusters in the same grid they are +0.16 to +0.27 mag farther in every grid. So they are a property of these clusters (e.g. helium-enhanced populations, bluer MS at fixed L) or of their BV21 distances, not of PARSEC.
 - Likelihoods are comparable across grids (same stars, same likelihood). Best grid per cluster: PARSEC 7, BaSTI solar 7, MIST v2.5 7, BaSTI α 6, MIST v1.2 1. Metal-poor clusters lean to BaSTI; NGC 6254/6397/6838 to MIST v2.5.
-- Possible next tests: BV21's parallax-only distances for the six; isochrones with a helium spread (BaSTI has Y = 0.275–0.32 grids).
+- Possible next tests: BV21's parallax-only distances for the six; isochrones with a helium spread (see section 6).
 - Paper: new subsection "Other stellar models", table and figure (fig_gc_models); summary revised; pushed to Overleaf.
+
+## 6. Helium test (2026-12-30, evening)
+
+Downloaded BaSTI-IAC α-enhanced Gaia EDR3 grids with Y = 0.275 and 0.300 (Y = 0.32 exists only near solar metallicity, so it was skipped). Converter fixed to use ages common to all metallicities. All 47 clusters fitted with each, with and without the HB/AGB (`CHRONOS_MAXLABEL=3`). Results: `validation/gc/helium_comparison.txt`, `helium_noHB_comparison.txt`. 47.7 core-h.
+
+| G,BP,RP μ − BV21 | NGC288 | NGC362 | NGC1851 | NGC2808 | NGC6205 | NGC6715 |
+|---|---|---|---|---|---|---|
+| Y=0.247 | +0.24 | +0.03 | +0.03 | +0.11 | +0.19 | −0.04 |
+| Y=0.275 | +0.12 | +0.07 | +0.08 | +0.14 | +0.02 | +1.20 (failed) |
+| Y=0.300 | +0.02 | +0.10 | +0.13 | −0.11 | +0.02 | +1.24 (failed) |
+| no HB, Y=0.247 / 0.275 / 0.300 | +0.26/+0.25/+0.24 | +0.07/+0.05/+0.05 | +0.09/+0.08/+0.07 | +0.07/+0.08/+0.11 | +0.20/+0.18/+0.16 | +0.05/+0.05/+0.08 |
+
+- With the HB in the model, NGC 288 and 6205 prefer helium-rich grids (ΔlnL 55, 121) and land on BV21. NGC 362, 1851, 2808 prefer Y = 0.247.
+- Without the HB, NGC 288 and 6205 stay 0.16–0.26 mag too far for every Y: the gain came from the bluer helium-rich HB matching their blue HBs, not from the main sequence.
+- Without the HB, 14 of 28 clusters prefer Y = 0.30 (NGC 6397 by ΔlnL 400), so the main-sequence/RGB preference for helium is general, not specific to the outliers.
+- **Conclusion:** a single enhanced Y does not explain the offsets. A helium spread inside each cluster or errors in the BV21 distances remain. Paper and summary updated, pushed to Overleaf.
 
 ## Core-hours tonight
 GC test arrays ≈ 8, optimizer GC reruns ≈ 3, synthetic rerun 15.8, ridges and interpolation < 1, tests 0.3, figures < 0.5 → ≈ 29 core-h.
