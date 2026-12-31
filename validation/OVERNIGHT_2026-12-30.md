@@ -128,7 +128,7 @@ BV21 average several independent methods. Their Table 2 (arXiv:2105.09526) gives
 
 - **Conclusion:** helium spreads are ruled out as the cause (too small an effect on distance in Gaia bands). The excess goes with low fitted metallicities, which the data strongly prefer; only fixing [M/H] at the literature value removes it, and only for NGC 288, 362 and 6205. NGC 1851, 2808 and 6715 (the most complex populations) stay unexplained. Underlying cause: their main sequences are bluer than every grid at the literature metallicity.
 - Paper updated (outlier subsection, abstract, summary, discussion) and pushed to Overleaf; it is now 12 pages.
-- Core-hours tonight: about 12 (synthetic 6 tasks, two-pop GC 28, fixed-[M/H] and prior GC 28 each, tests). All 12 unit tests pass, including the slow fit.
+- Core-hours tonight: 13.2 (synthetic 6 tasks, two-pop GC 28, fixed-[M/H] and prior GC 28 each, tests). All 12 unit tests pass, including the slow fit.
 
 ## Core-hours tonight
 GC test arrays ≈ 8, optimizer GC reruns ≈ 3, synthetic rerun 15.8, ridges and interpolation < 1, tests 0.3, figures < 0.5 → ≈ 29 core-h.
