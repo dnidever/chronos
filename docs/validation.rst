@@ -43,10 +43,14 @@ the optimizer and the isochrone interpolation were all tested and ruled out.
 Refitting all clusters with four other grids (BaSTI-IAC solar-scaled and
 alpha-enhanced, MIST v1.2 and the alpha-enhanced MIST v2.5) shows that these
 six stay 0.16-0.27 mag farther than the other clusters with every grid, so
-the offset belongs to these clusters (or their reference distances) rather
-than to PARSEC.  Helium-enhanced BaSTI grids (Y = 0.275, 0.30) do not
-remove the offsets either: they only help NGC 288 and 6205 through their
-bluer horizontal branches.  PARSEC gives the most consistent distances of the five
+the offset belongs to these clusters rather than to PARSEC.  It is not in the
+reference distances either: compared with each of Baumgardt & Vasiliev's
+methods separately, including the geometric Gaia parallax and kinematic
+distances, the six show the same excess (HST kinematic distances alone give
++0.14 +/- 0.03 mag; ``validation/gc/compare_methods.py``).  Helium-enhanced
+BaSTI grids (Y = 0.275, 0.30) do not remove the offsets: they only help
+NGC 288 and 6205 through their bluer horizontal branches.  A helium spread or
+other multiple-population effect in these clusters is the likely cause.  PARSEC gives the most consistent distances of the five
 grids (+0.03 +/- 0.07 mag from Baumgardt & Vasiliev); the median offsets of
 the grids span 0.17 mag.  ``validation/models/convert_models.py`` converts
 BaSTI and MIST isochrones to the Chronos grid format, and

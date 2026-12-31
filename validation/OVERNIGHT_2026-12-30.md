@@ -75,7 +75,7 @@ Downloaded (with the user's OK) to Tempest `/home/group/davidnidever/chronos/mod
 - PARSEC gives the most consistent distances. The spread of the median offset across grids is 0.17 mag: that is the model systematic.
 - The outliers move by up to 0.2 mag between grids (BaSTI α puts NGC 362, 1851, 6715 within 0.04 of BV21; not 288 or 6205), but relative to the other clusters in the same grid they are +0.16 to +0.27 mag farther in every grid. So they are a property of these clusters (e.g. helium-enhanced populations, bluer MS at fixed L) or of their BV21 distances, not of PARSEC.
 - Likelihoods are comparable across grids (same stars, same likelihood). Best grid per cluster: PARSEC 7, BaSTI solar 7, MIST v2.5 7, BaSTI α 6, MIST v1.2 1. Metal-poor clusters lean to BaSTI; NGC 6254/6397/6838 to MIST v2.5.
-- Possible next tests: BV21's parallax-only distances for the six; isochrones with a helium spread (see section 6).
+- Possible next tests: BV21's parallax-only distances for the six (done, section 7); isochrones with a helium spread (see section 6).
 - Paper: new subsection "Other stellar models", table and figure (fig_gc_models); summary revised; pushed to Overleaf.
 
 ## 6. Helium test (2026-12-30, evening)
@@ -92,7 +92,25 @@ Downloaded BaSTI-IAC α-enhanced Gaia EDR3 grids with Y = 0.275 and 0.300 (Y = 0
 - With the HB in the model, NGC 288 and 6205 prefer helium-rich grids (ΔlnL 55, 121) and land on BV21. NGC 362, 1851, 2808 prefer Y = 0.247.
 - Without the HB, NGC 288 and 6205 stay 0.16–0.26 mag too far for every Y: the gain came from the bluer helium-rich HB matching their blue HBs, not from the main sequence.
 - Without the HB, 14 of 28 clusters prefer Y = 0.30 (NGC 6397 by ΔlnL 400), so the main-sequence/RGB preference for helium is general, not specific to the outliers.
-- **Conclusion:** a single enhanced Y does not explain the offsets. A helium spread inside each cluster or errors in the BV21 distances remain. Paper and summary updated, pushed to Overleaf.
+- **Conclusion:** a single enhanced Y does not explain the offsets. A helium spread inside each cluster or errors in the BV21 distances remain (section 7 rules out the distances). Paper and summary updated, pushed to Overleaf.
+
+## 7. BV21 distances by method (2026-12-30, night)
+
+BV21 average several independent methods. Their Table 2 (arXiv:2105.09526) gives each one separately; it is now `validation/gc/bv21_methods.txt`. `compare_methods.py` compares the G,BP,RP fits with each method: for each, the median (fit − method) of the other low-reddening clusters is the reference, and the six outliers' excess over it is shown. Results for PARSEC, BaSTI α and MIST v2.5 α: `validation/gc/methods_comparison.txt`. No new fits.
+
+| PARSEC, excess over other clusters (mag) | N outliers | weighted mean excess |
+|---|---|---|
+| Gaia EDR3 parallax | 3 | +0.11 ± 0.10 |
+| Gaia EDR3 kinematic | 4 | +0.21 ± 0.08 |
+| HST kinematic | 5 | +0.14 ± 0.03 |
+| subdwarf fitting | 5 | +0.10 ± 0.05 |
+| HST star counts | 5 | +0.18 ± 0.06 |
+| literature mean | 6 | +0.15 ± 0.02 |
+| BV21 adopted mean | 6 | +0.16 ± 0.03 |
+
+- The excess appears with every method, including the geometric ones that use no stellar models (parallaxes and kinematic distances). BaSTI α and MIST v2.5 give the same picture (+0.13 to +0.28).
+- Parallaxes alone are too noisy to settle it (only 3 of the six have one; NGC 288 +0.50 ± 0.19, NGC 6205 −0.15 ± 0.19), but the HST kinematic distances give +0.14 ± 0.03 on their own.
+- **Conclusion:** the BV21 distances are not the cause. The six clusters really are closer than the isochrone fits say, in every grid: their stars are bluer or brighter than single-population models at their metallicity. The six (NGC 288, 362, 1851, 2808, 6205, 6715) are all at [Fe/H] −1.1 to −1.5 and include known multiple-population clusters (NGC 2808 helium spread, NGC 1851 split SGB, NGC 6715 the Sgr nucleus); a helium spread or other multiple-population effect is the remaining explanation.
 
 ## Core-hours tonight
 GC test arrays ≈ 8, optimizer GC reruns ≈ 3, synthetic rerun 15.8, ridges and interpolation < 1, tests 0.3, figures < 0.5 → ≈ 29 core-h.
