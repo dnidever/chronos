@@ -284,25 +284,39 @@ def read_basti(tardir, args):
        All isochrones in the Chronos format.
     """
     tabs = []
-    for tf in sorted(glob.glob(os.path.join(tardir, '*.tar.gz'))):
+    tfiles = sorted(glob.glob(os.path.join(tardir, '*.tar.gz')))
+
+    def ages_of(members):
+        """log10(age/yr) from the leading age in Myr of each file name."""
+        return np.array([np.log10(float(re.match(r'(\d+)z', os.path.basename(m.name)).group(1))*1e6)
+                         for m in members])
+
+    # Ages offered at every metallicity (the sets differ slightly), then the
+    # requested grid snapped to those, so the grid is a full rectangle.
+    common = None
+    for tf in tfiles:
+        with tarfile.open(tf) as tar:
+            la = set(np.round(ages_of([m for m in tar.getmembers() if m.isfile()]), 6))
+        common = la if common is None else common & la
+    keep = set(np.round(snap(target_ages(args), np.array(sorted(common))), 6))
+    for tf in tfiles:
         with tarfile.open(tf) as tar:
             members = [m for m in tar.getmembers() if m.isfile()]
-            # age in Myr is the leading number of each file name
-            ages = np.array([float(re.match(r'(\d+)z', os.path.basename(m.name)).group(1))
-                             for m in members])
-            la = np.log10(ages*1e6)
-            keep = snap(target_ages(args), la)
-            for m, a in zip(members, la):
+            la = np.round(ages_of(members), 6)
+            mh0 = None
+            for m, a in sorted(zip(members, la), key=lambda x: x[1]):
                 if a not in keep:
                     continue
                 txt = tar.extractfile(m).read().decode()
-                mh = float(re.search(r'\[M/H\]\s*=\s*([-+.\d]+)', txt).group(1))
+                # one [M/H] per tarball (headers can differ in the last digit)
+                if mh0 is None:
+                    mh0 = float(re.search(r'\[M/H\]\s*=\s*([-+.\d]+)', txt).group(1))
                 d = np.loadtxt(io.StringIO(txt), comments='#')
                 mini, mass, logl, logte, g, bp, rp = d.T
                 lab = label_isochrone(logl, logte)
                 k = lab >= 0          # drop the tip-to-ZAHB bridge
                 tabs.append(finish_table(mini[k], mass[k], logl[k], logte[k], lab[k],
-                                         [g[k], bp[k], rp[k]], round(mh, 3), round(a, 4)))
+                                         [g[k], bp[k], rp[k]], round(mh0, 3), round(a, 4)))
         print(tf, len(tabs))
     return vstack(tabs)
 
