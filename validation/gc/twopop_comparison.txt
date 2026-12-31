@@ -1,0 +1,37 @@
+# BaSTI alpha three-band fits without HB/AGB: one population (Y=0.247, out_basti_p04_ml3) vs two populations (Y=0.247 + Y=0.300, f2 fitted, CHRONOS_DMH2=0.031, out_twopop_ml3)
+== gaia3 ==
+run          N  median   scat  n>.1 |      288      362     1851     2808     6205     6715
+onepop      28  +0.068  0.207    19 |    +0.26    +0.07    +0.09    +0.07    +0.20    +0.05
+twopop      28  +0.078  0.241    19 |    +0.26    +0.07    +0.08    +0.12    +0.18    +0.09
+== cmd2 ==
+run          N  median   scat  n>.1 |      288      362     1851     2808     6205     6715
+onepop      28  +0.170  0.142    20 |    +0.22    +0.17    +0.13    +0.21    +0.17    +1.05
+== 2 dlnL (two-pop - one-pop), gaia3, out_twopop_ml3 vs out_basti_p04_ml3 ==
+NGC3201  dmu=-0.24 2dlnL=  677.9 N= 8000 | free logage=10.17 [M/H]=-0.75 | fixed logage=10.20 [M/H]=-0.99 | [Fe/H]=-1.58
+NGC6723  dmu=-0.21 2dlnL=   38.2 N= 2822 | free logage=10.14 [M/H]=-0.75 | fixed logage=10.15 [M/H]=-0.90 | [Fe/H]=-1.12
+NGC6809  dmu=-0.20 2dlnL=   63.7 N= 8000 | free logage=10.14 [M/H]=-1.18 | fixed logage=10.15 [M/H]=-1.32 | [Fe/H]=-1.81
+NGC6838  dmu=-0.20 2dlnL=  228.6 N= 3619 | free logage=10.17 [M/H]=-0.42 | fixed logage=10.20 [M/H]=-0.55 | [Fe/H]=-0.73
+NGC6397  dmu=-0.19 2dlnL= 1101.6 N= 8000 | free logage=10.17 [M/H]=-1.00 | fixed logage=10.20 [M/H]=-1.46 | [Fe/H]=-1.95
+NGC6218  dmu=-0.19 2dlnL=   57.2 N= 5303 | free logage=10.17 [M/H]=-0.78 | fixed logage=10.20 [M/H]=-0.93 | [Fe/H]=-1.48
+NGC6254  dmu=-0.14 2dlnL=  344.1 N= 6984 | free logage=10.17 [M/H]=-0.65 | fixed logage=10.20 [M/H]=-0.84 | [Fe/H]=-1.52
+NGC6752  dmu=-0.12 2dlnL=  352.3 N= 8000 | free logage=10.15 [M/H]=-1.21 | fixed logage=10.17 [M/H]=-1.52 | [Fe/H]=-1.56
+NGC5904  dmu=-0.09 2dlnL=    0.8 N= 8000 | free logage=10.09 [M/H]=-1.28 | fixed logage=10.10 [M/H]=-1.32 | [Fe/H]=-1.27
+NGC104   dmu=-0.08 2dlnL=  151.5 N= 8000 | free logage=10.10 [M/H]=-0.56 | fixed logage=10.11 [M/H]=-0.65 | [Fe/H]=-0.76
+NGC4590  dmu=+0.04 2dlnL=   36.6 N= 1588 | free logage=10.09 [M/H]=-2.89 | fixed logage=10.12 [M/H]=-2.90 | [Fe/H]=-2.06
+NGC6341  dmu=+0.07 2dlnL=   68.1 N= 3805 | free logage=10.11 [M/H]=-2.86 | fixed logage=10.14 [M/H]=-2.90 | [Fe/H]=-2.28
+NGC7078  dmu=+0.07 2dlnL=  173.2 N= 4390 | free logage=10.12 [M/H]=-2.89 | fixed logage=10.13 [M/H]=-1.82 | [Fe/H]=-2.26
+NGC362   dmu=+0.07 2dlnL=   26.5 N= 4316 | free logage=10.05 [M/H]=-1.87 | fixed logage=10.06 [M/H]=-1.71 | [Fe/H]=-1.16
+NGC1851  dmu=+0.08 2dlnL=   95.4 N= 1963 | free logage=10.01 [M/H]=-1.24 | fixed logage=10.04 [M/H]=-1.41 | [Fe/H]=-1.22
+NGC6229  dmu=+0.08 2dlnL=   -1.8 N=  352 | free logage=9.62 [M/H]=-0.90 | fixed logage=9.68 [M/H]=-0.93 | [Fe/H]=-1.43
+NGC6715  dmu=+0.09 2dlnL=   27.0 N= 2788 | free logage=9.87 [M/H]=-2.88 | fixed logage=9.98 [M/H]=-2.85 | [Fe/H]=-1.58
+NGC2808  dmu=+0.12 2dlnL=  172.1 N= 4941 | free logage=10.04 [M/H]=-1.32 | fixed logage=10.07 [M/H]=-1.26 | [Fe/H]=-1.15
+NGC5272  dmu=+0.15 2dlnL=  111.8 N= 7319 | free logage=10.10 [M/H]=-2.89 | fixed logage=10.12 [M/H]=-2.90 | [Fe/H]=-1.57
+NGC6205  dmu=+0.18 2dlnL=   53.1 N= 8000 | free logage=10.13 [M/H]=-2.88 | fixed logage=10.15 [M/H]=-2.90 | [Fe/H]=-1.54
+NGC5466  dmu=+0.18 2dlnL=   20.6 N=  530 | free logage=10.05 [M/H]=-2.85 | fixed logage=10.07 [M/H]=-2.86 | [Fe/H]=-2.22
+NGC5053  dmu=+0.18 2dlnL=   10.4 N=  116 | free logage=10.07 [M/H]=-2.86 | fixed logage=10.10 [M/H]=-2.82 | [Fe/H]=-2.29
+NGC5024  dmu=+0.19 2dlnL=   18.6 N= 1454 | free logage=10.03 [M/H]=-2.03 | fixed logage=10.06 [M/H]=-1.94 | [Fe/H]=-1.99
+NGC1904  dmu=+0.25 2dlnL=   27.1 N= 1143 | free logage=10.10 [M/H]=-2.89 | fixed logage=10.13 [M/H]=-2.90 | [Fe/H]=-1.57
+NGC288   dmu=+0.26 2dlnL=   45.3 N= 2209 | free logage=10.12 [M/H]=-2.89 | fixed logage=10.14 [M/H]=-2.89 | [Fe/H]=-1.24
+NGC7089  dmu=+0.29 2dlnL=   65.6 N= 2049 | free logage=10.10 [M/H]=-2.89 | fixed logage=10.12 [M/H]=-2.90 | [Fe/H]=-1.62
+NGC4147  dmu=+0.63 2dlnL=    0.6 N=  164 | free logage=10.14 [M/H]=-2.19 | fixed logage=10.13 [M/H]=-2.19 | [Fe/H]=-1.83
+PAL5     dmu=+0.99 2dlnL=   -0.2 N=   64 | free logage=9.81 [M/H]=-2.80 | fixed logage=9.86 [M/H]=-2.88 | [Fe/H]=-1.41

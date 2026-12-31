@@ -110,7 +110,23 @@ BV21 average several independent methods. Their Table 2 (arXiv:2105.09526) gives
 
 - The excess appears with every method, including the geometric ones that use no stellar models (parallaxes and kinematic distances). BaSTI α and MIST v2.5 give the same picture (+0.13 to +0.28).
 - Parallaxes alone are too noisy to settle it (only 3 of the six have one; NGC 288 +0.50 ± 0.19, NGC 6205 −0.15 ± 0.19), but the HST kinematic distances give +0.14 ± 0.03 on their own.
-- **Conclusion:** the BV21 distances are not the cause. The six clusters really are closer than the isochrone fits say, in every grid: their stars are bluer or brighter than single-population models at their metallicity. The six (NGC 288, 362, 1851, 2808, 6205, 6715) are at [Fe/H] −1.15 to −1.58 (Harris) and include known multiple-population clusters (NGC 2808 helium spread, NGC 1851 split SGB, NGC 6715 the Sgr nucleus); a helium spread or other multiple-population effect is the remaining explanation.
+- **Conclusion:** the BV21 distances are not the cause. The six clusters really are closer than the isochrone fits say, in every grid: their stars are bluer or brighter than single-population models at their metallicity. The six (NGC 288, 362, 1851, 2808, 6205, 6715) are at [Fe/H] −1.15 to −1.58 (Harris) and include known multiple-population clusters (NGC 2808 helium spread, NGC 1851 split SGB, NGC 6715 the Sgr nucleus); a helium spread or other multiple-population effect is the remaining explanation (section 8 rules out a helium spread).
+
+## 8. Night of 2026-12-30/31: helium spread and metallicity
+
+**Two-population fit.** New option `grid2=` (and `metal2_offset=`) in `MagLikelihood` / `magfit.fit` / `chronos.fit`: a second population from its own grid (e.g., helium-enhanced) with the same age, [Fe/H], A_V and distance; its intrinsic fraction `f2` is profiled like the binary fraction. Fit bounds are the age/[M/H] range common to both grids. BaSTI Y=0.30 [M/H] is +0.031 dex above Y=0.247 at the same [Fe/H] (`CHRONOS_DMH2=0.031`). Unit tests added (11 pass). Docs: method.rst "Two populations".
+
+**Synthetic test** (`validation/gc/test_twopop.py`, results `twopop_synth.txt`): 3000 members, Y=0.247/0.300 mixed with f2 = 0, 0.5, 1.
+- A full ΔY=0.05 changes the one-population distance by < 0.01 mag (−0.006 with the HB; 0.000 relative to f2=0 without it). It moves log age by +0.04 and [M/H] by −0.03 to −0.07 instead.
+- The two-population fit recovers all parameters; f2 is well constrained with the HB (0.65 for 0.5), barely without it (1.00 for 0.5).
+
+**Clusters, two populations** (28 low-reddening, no HB, `twopop_comparison.txt`): the six move by −0.02 to +0.05 mag (288 +0.26→+0.26, 362 +0.07→+0.07, 1851 +0.09→+0.08, 2808 +0.07→+0.12, 6205 +0.20→+0.18, 6715 +0.05→+0.09). Most clusters prefer some Y=0.30 (median f2 0.55; outliers 0.80). Note that the BaSTI no-HB one-population baseline is noisy (scatter 0.21).
+
+**Fixed metallicity** (PARSEC, [M/H] = Harris [Fe/H] + 0.25, `fixmh_comparison.txt`): the free fits put the six 0.25 dex below Harris (others +0.08) and five at the youngest ages (log age 9.96–10.07). With [M/H] fixed: NGC 288 +0.07, 362 +0.03, 6205 +0.12 (2ΔlnL 330–1450 worse), but 1851 +0.22, 2808 +0.29, 6715 fails (−0.68). Overall median +0.030, scatter 0.076.
+
+- **Conclusion:** helium spreads are ruled out as the cause (too small an effect on distance in Gaia bands). The excess goes with low fitted metallicities; a metallicity prior fixes three of the six. NGC 1851, 2808 and 6715 (the most complex populations) stay unexplained.
+- Paper updated (outlier subsection, abstract, summary, discussion) and pushed to Overleaf; it is now 12 pages.
+- Core-hours tonight: 10.4 (synthetic 6 tasks, two-pop GC 28, fixed-[M/H] GC 28, tests).
 
 ## Core-hours tonight
 GC test arrays ≈ 8, optimizer GC reruns ≈ 3, synthetic rerun 15.8, ridges and interpolation < 1, tests 0.3, figures < 0.5 → ≈ 29 core-h.

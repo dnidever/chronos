@@ -49,8 +49,12 @@ methods separately, including the geometric Gaia parallax and kinematic
 distances, the six show the same excess (HST kinematic distances alone give
 +0.14 +/- 0.03 mag; ``validation/gc/compare_methods.py``).  Helium-enhanced
 BaSTI grids (Y = 0.275, 0.30) do not remove the offsets: they only help
-NGC 288 and 6205 through their bluer horizontal branches.  A helium spread or
-other multiple-population effect in these clusters is the likely cause.  PARSEC gives the most consistent distances of the five
+NGC 288 and 6205 through their bluer horizontal branches.  Nor does a helium
+spread: a two-population fit (``grid2=``) moves the six by at most 0.05 mag,
+and in simulations a helium difference of 0.05 changes the distance by less
+than 0.01 mag.  The offsets go with low fitted metallicities; fixing [M/H]
+at the Harris [Fe/H] + 0.25 removes them for NGC 288, 362 and 6205, but not
+for NGC 1851, 2808 and 6715.  PARSEC gives the most consistent distances of the five
 grids (+0.03 +/- 0.07 mag from Baumgardt & Vasiliev); the median offsets of
 the grids span 0.17 mag.  ``validation/models/convert_models.py`` converts
 BaSTI and MIST isochrones to the Chronos grid format, and
