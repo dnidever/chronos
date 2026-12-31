@@ -1,0 +1,37 @@
+# PARSEC three-band fits: free [M/H] (out_opt) vs [M/H] fixed at Harris [Fe/H]+0.25 (out_fixmh, CHRONOS_FIXMH=0.25)
+== gaia3 ==
+run          N  median   scat  n>.1 |      288      362     1851     2808     6205     6715
+free        28  +0.031  0.069     8 |    +0.19    +0.16    +0.14    +0.22    +0.20    +0.17
+fixMH       28  +0.030  0.076     6 |    +0.07    +0.03    +0.22    +0.29    +0.12    -0.68
+== cmd2 ==
+run          N  median   scat  n>.1 |      288      362     1851     2808     6205     6715
+free        28  +0.138  0.098    16 |    +0.32    +0.26    +0.21    +0.31    +0.34    +0.34
+== 2 dlnL (free - fixed [M/H]), gaia3, out_opt vs out_fixmh ==
+NGC5053  dmu=-0.06 2dlnL=   16.1 N=  116 | free logage=10.07 [M/H]=-1.56 | fixed logage=10.08 [M/H]=-2.04 | [Fe/H]=-2.29
+NGC5466  dmu=-0.05 2dlnL=  242.5 N=  530 | free logage=10.10 [M/H]=-2.19 | fixed logage=10.13 [M/H]=-1.97 | [Fe/H]=-2.22
+NGC3201  dmu=-0.05 2dlnL=   58.7 N= 8000 | free logage=10.13 [M/H]=-1.12 | fixed logage=10.14 [M/H]=-1.33 | [Fe/H]=-1.58
+NGC1904  dmu=-0.04 2dlnL=   46.5 N= 1143 | free logage=10.11 [M/H]=-1.54 | fixed logage=10.12 [M/H]=-1.32 | [Fe/H]=-1.57
+NGC6397  dmu=-0.02 2dlnL=   47.0 N= 8000 | free logage=10.19 [M/H]=-1.52 | fixed logage=10.20 [M/H]=-1.70 | [Fe/H]=-1.95
+NGC6809  dmu=-0.00 2dlnL=    1.5 N= 8000 | free logage=10.11 [M/H]=-1.53 | fixed logage=10.11 [M/H]=-1.56 | [Fe/H]=-1.81
+NGC7078  dmu=-0.00 2dlnL=   44.4 N= 4390 | free logage=10.08 [M/H]=-1.72 | fixed logage=10.09 [M/H]=-2.01 | [Fe/H]=-2.26
+NGC6218  dmu=+0.01 2dlnL=  141.2 N= 5303 | free logage=10.15 [M/H]=-1.02 | fixed logage=10.14 [M/H]=-1.23 | [Fe/H]=-1.48
+NGC6254  dmu=+0.01 2dlnL=  477.6 N= 6984 | free logage=10.16 [M/H]=-0.86 | fixed logage=10.16 [M/H]=-1.27 | [Fe/H]=-1.52
+NGC6838  dmu=+0.02 2dlnL=  190.9 N= 3619 | free logage=10.11 [M/H]=-0.73 | fixed logage=10.16 [M/H]=-0.48 | [Fe/H]=-0.73
+PAL5     dmu=+0.02 2dlnL=   26.0 N=   64 | free logage=10.19 [M/H]=-1.29 | fixed logage=10.17 [M/H]=-1.16 | [Fe/H]=-1.41
+NGC4590  dmu=+0.02 2dlnL=   46.3 N= 1588 | free logage=10.08 [M/H]=-2.19 | fixed logage=10.06 [M/H]=-1.81 | [Fe/H]=-2.06
+NGC6229  dmu=+0.03 2dlnL=   74.8 N=  352 | free logage=10.09 [M/H]=-1.54 | fixed logage=10.20 [M/H]=-1.18 | [Fe/H]=-1.43
+NGC6341  dmu=+0.03 2dlnL=  173.1 N= 3805 | free logage=10.12 [M/H]=-2.19 | fixed logage=10.08 [M/H]=-2.03 | [Fe/H]=-2.28
+NGC104   dmu=+0.03 2dlnL=  944.1 N= 8000 | free logage=10.09 [M/H]=-0.70 | fixed logage=10.09 [M/H]=-0.51 | [Fe/H]=-0.76
+NGC5024  dmu=+0.06 2dlnL=   28.7 N= 1454 | free logage=10.20 [M/H]=-1.77 | fixed logage=10.20 [M/H]=-1.74 | [Fe/H]=-1.99
+NGC6723  dmu=+0.07 2dlnL=  201.0 N= 2822 | free logage=10.10 [M/H]=-1.24 | fixed logage=10.14 [M/H]=-0.87 | [Fe/H]=-1.12
+NGC7089  dmu=+0.07 2dlnL=   86.0 N= 2049 | free logage=10.09 [M/H]=-1.56 | fixed logage=10.11 [M/H]=-1.37 | [Fe/H]=-1.62
+NGC5904  dmu=+0.08 2dlnL=  616.7 N= 8000 | free logage=10.06 [M/H]=-1.57 | fixed logage=10.06 [M/H]=-1.02 | [Fe/H]=-1.27
+NGC6752  dmu=+0.09 2dlnL=   67.1 N= 8000 | free logage=10.12 [M/H]=-1.56 | fixed logage=10.10 [M/H]=-1.31 | [Fe/H]=-1.56
+NGC5272  dmu=+0.11 2dlnL=  741.2 N= 7319 | free logage=10.06 [M/H]=-1.72 | fixed logage=10.05 [M/H]=-1.32 | [Fe/H]=-1.57
+NGC4147  dmu=+0.11 2dlnL=   30.8 N=  164 | free logage=10.18 [M/H]=-1.45 | fixed logage=10.17 [M/H]=-1.58 | [Fe/H]=-1.83
+NGC1851  dmu=+0.14 2dlnL=  797.2 N= 1963 | free logage=10.01 [M/H]=-1.34 | fixed logage=9.99 [M/H]=-0.97 | [Fe/H]=-1.22
+NGC362   dmu=+0.16 2dlnL= 1453.2 N= 4316 | free logage=10.00 [M/H]=-1.38 | fixed logage=10.02 [M/H]=-0.91 | [Fe/H]=-1.16
+NGC6715  dmu=+0.17 2dlnL=  201.7 N= 2788 | free logage=9.96 [M/H]=-1.97 | fixed logage=9.90 [M/H]=-1.33 | [Fe/H]=-1.58
+NGC288   dmu=+0.19 2dlnL=  493.0 N= 2209 | free logage=10.07 [M/H]=-1.52 | fixed logage=10.09 [M/H]=-0.99 | [Fe/H]=-1.24
+NGC6205  dmu=+0.20 2dlnL=  328.2 N= 8000 | free logage=10.11 [M/H]=-2.19 | fixed logage=10.07 [M/H]=-1.29 | [Fe/H]=-1.54
+NGC2808  dmu=+0.22 2dlnL= 1144.1 N= 4941 | free logage=10.02 [M/H]=-1.28 | fixed logage=10.00 [M/H]=-0.90 | [Fe/H]=-1.15

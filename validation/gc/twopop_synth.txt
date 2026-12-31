@@ -1,0 +1,16 @@
+# Synthetic two-population test (test_twopop.py): members are (1-f2) BaSTI alpha Y=0.247 + f2 Y=0.300
+# (same age 10.08, [Fe/H], A_V 0.1, mu 15.0; [M/H]_2 = [M/H]_1 + 0.031), 3000 members + 600 field, G<19.5, Gaia 3 bands.
+# one-pop = fit with the Y=0.247 grid only; two-pop = both grids, f2 fitted.  maxlabel 3 = no HB/AGB.
+fit      f2in  ml  dlogage     dMH     dAV     dmu     f2       lnL
+one-pop  0.00   7   -0.001  +0.001  +0.001  +0.000    nan    9580.1
+two-pop  0.00   7   -0.001  +0.001  +0.001  -0.000   0.00    9580.0
+one-pop  0.50   7   +0.012  +0.000  -0.012  -0.002    nan    8838.5
+two-pop  0.50   7   -0.000  -0.002  -0.000  -0.000   0.65    9236.7
+one-pop  1.00   7   +0.039  -0.026  -0.024  -0.006    nan    8388.1
+two-pop  1.00   7   -0.000  -0.003  +0.002  +0.000   1.00    9311.5
+one-pop  0.00   3   -0.005  -0.049  +0.015  +0.025    nan    8993.2
+two-pop  0.00   3   -0.003  -0.038  +0.012  +0.018   0.08    8993.0
+one-pop  0.50   3   +0.016  -0.008  -0.013  -0.003    nan    8589.5
+two-pop  0.50   3   -0.020  +0.020  +0.010  -0.006   1.00    8591.6
+one-pop  1.00   3   +0.035  -0.116  +0.002  +0.025    nan    8454.7
+two-pop  1.00   3   -0.001  -0.005  +0.002  +0.004   1.00    8532.7

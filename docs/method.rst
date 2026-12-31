@@ -46,6 +46,21 @@ rank-one term along the reddening vector to each star's covariance, which is
 inverted in closed form, so the fit is no slower.  Use it with three or more
 bands: with a single color it absorbs the intrinsic width of the sequences.
 
+Two populations
+===============
+
+With ``grid2=`` a second grid (for example helium-enhanced isochrones) adds
+a second population with the same age, metallicity, :math:`A_V` and
+distance.  Its intrinsic number fraction is fitted like the binary fraction
+and returned as the column ``f2``.  ``metal2_offset`` shifts the second
+population's [M/H] so that both can share [Fe/H] when the grids' [M/H]
+scales differ (BaSTI :math:`Y=0.30` isochrones are about +0.03 dex in [M/H]
+at the same [Fe/H] as :math:`Y=0.247`).  It cannot be combined with
+``binaries=True``.  In Gaia bands a helium difference of 0.05 changes the
+fitted distance by less than 0.01 mag and mostly moves the age and
+metallicity; the main sequence alone hardly constrains ``f2``, while the
+horizontal branch does.
+
 Optimization and uncertainties
 ==============================
 
@@ -53,8 +68,10 @@ Two coarse scans over age, metallicity, :math:`A_V` and distance pick the
 starting points: a fast nearest-neighbor score, and the likelihood itself
 on a subsample of 1000 stars with errors inflated by 0.05 mag (which finds
 the right basin when the first score does not).  The best cells of both are
-refined with Nelder--Mead (``nstart`` of them, 6 by default), and the best
-result is refined twice more.  Uncertainties come from the numerical
+refined with Nelder--Mead (``nstart`` of them, 6 by default); the two best
+distinct solutions are refined twice more and the best once more from a
+fresh simplex.  Parameters outside the grid get a smooth penalty, so a
+solution can settle on a grid edge.  Uncertainties come from the numerical
 Hessian, or from ``emcee`` with ``mcmc=True``.
 
 Options
@@ -70,6 +87,8 @@ These keywords of :func:`chronos.magfit.fit` can also be passed to
 ``fixed``          fixed parameters, e.g. ``{'distmod': 14.4, 'av': 0.1}``
 ``binaries``       fit unresolved binaries (default False)
 ``diffred``        fit differential reddening (default False)
+``grid2``          grid of a second population (default None)
+``metal2_offset``  [M/H] of the second population minus the first's
 ``maxlabel``       last evolutionary phase in the model: 7 (through the
                    early AGB, default) or 3 (no horizontal branch)
 ``nstart``         number of starting points refined (default 6)
