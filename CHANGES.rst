@@ -2,7 +2,7 @@
 Changelog
 =========
 
-1.1.0 (unreleased)
+1.1.0 (2026-12-31)
 ==================
 
 The fit was rewritten.  ``chronos.fit(method='mag')`` (now the default) fits
